@@ -18,7 +18,10 @@
             <p class="page-description">Search or select supplier to inspect purchase chalans, payments, and balances.</p>
         </div>
         @if($selectedSupplier)
-            <button onclick="window.print()" class="btn btn-primary">🖨️ Print Supplier Report</button>
+            <div style="display: flex; gap: 0.5rem;">
+                <a href="{{ request()->fullUrlWithQuery(['export' => 'csv']) }}" class="btn btn-secondary">⬇ CSV</a>
+                <button onclick="window.print()" class="btn btn-primary">🖨️ Print Supplier Report</button>
+            </div>
         @endif
     </div>
 </div>

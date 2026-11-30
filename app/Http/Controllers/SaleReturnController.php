@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\LedgerHelper;
 use App\Models\Branch;
 use App\Models\ProductStock;
 use App\Models\Sale;
@@ -15,6 +16,7 @@ class SaleReturnController extends Controller
     public function index()
     {
         $returns = SaleReturn::with(['sale', 'customer', 'cashier'])->latest()->paginate(15);
+
         return view('returns.index', compact('returns'));
     }
 
@@ -31,9 +33,9 @@ class SaleReturnController extends Controller
     public function store(Request $request)
     {
         $request->validate([
-            'sale_id'       => 'required|exists:sales,id',
+            'sale_id' => 'required|exists:sales,id',
             'refund_method' => 'required|in:cash,balance',
-            'items'         => 'required|array|min:1',
+            'items' => 'required|array|min:1',
         ]);
 
         $sale = Sale::findOrFail($request->sale_id);
@@ -44,17 +46,17 @@ class SaleReturnController extends Controller
             $returnItems = [];
 
             foreach ($request->items as $productId => $itemData) {
-                if (!empty($itemData['return_qty']) && $itemData['return_qty'] > 0) {
+                if (! empty($itemData['return_qty']) && $itemData['return_qty'] > 0) {
                     $qty = (float) $itemData['return_qty'];
                     $price = (float) $itemData['price'];
                     $condition = $itemData['condition'] ?? 'restock';
 
                     $totalRefund += ($qty * $price);
                     $returnItems[] = [
-                        'product_id'     => $productId,
-                        'unit_id'        => $itemData['unit_id'],
-                        'quantity'       => $qty,
-                        'refund_price'   => $price,
+                        'product_id' => $productId,
+                        'unit_id' => $itemData['unit_id'],
+                        'quantity' => $qty,
+                        'refund_price' => $price,
                         'item_condition' => $condition,
                     ];
 
@@ -73,15 +75,15 @@ class SaleReturnController extends Controller
 
             // 1. Create Return Record
             $saleReturn = SaleReturn::create([
-                'branch_id'     => $activeBranchId,
-                'sale_id'       => $sale->id,
-                'customer_id'   => $sale->customer_id,
-                'user_id'       => auth()->id(),
-                'return_no'     => 'RET-' . date('ymd') . '-' . rand(100, 999),
-                'return_date'   => now()->toDateString(),
-                'total_refund'  => $totalRefund,
+                'branch_id' => $activeBranchId,
+                'sale_id' => $sale->id,
+                'customer_id' => $sale->customer_id,
+                'user_id' => auth()->id(),
+                'return_no' => 'RET-'.date('ymd').'-'.rand(100, 999),
+                'return_date' => now()->toDateString(),
+                'total_refund' => $totalRefund,
                 'refund_method' => $request->refund_method,
-                'notes'         => $request->notes,
+                'notes' => $request->notes,
             ]);
 
             // 2. Attach Return Items
@@ -93,6 +95,19 @@ class SaleReturnController extends Controller
             // 3. Adjust customer due if refund_method is balance/due deduction
             if ($sale->customer_id && $request->refund_method === 'balance') {
                 $sale->customer->decrement('current_due', min($sale->customer->current_due, $totalRefund));
+            }
+
+            // 4. Cash refund leaves the counter account; balance refund was handled above
+            if ($request->refund_method !== 'balance') {
+                LedgerHelper::postOut(
+                    $request->refund_method,
+                    $totalRefund,
+                    'expense',
+                    'SaleReturn',
+                    $saleReturn->id,
+                    $saleReturn->return_no,
+                    'পণ্য ফেরত রিফান্ড'
+                );
             }
         });
 

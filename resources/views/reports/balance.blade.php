@@ -17,7 +17,10 @@
             <h1 class="page-title">Daily Balance & Cash Sheet (দৈনিক ক্যাশ ও আর্থিক ব্যালেন্স খতিয়ান)</h1>
             <p class="page-description">Complete daily sales, collections, paid purchases, expenses, and total cash in hand.</p>
         </div>
-        <button onclick="window.print()" class="btn btn-primary">🖨️ Print Balance Report</button>
+        <div style="display: flex; gap: 0.5rem;">
+            <a href="{{ request()->fullUrlWithQuery(['export' => 'csv']) }}" class="btn btn-secondary">⬇ CSV</a>
+            <button onclick="window.print()" class="btn btn-primary">🖨️ Print Balance Report</button>
+        </div>
     </div>
 </div>
 

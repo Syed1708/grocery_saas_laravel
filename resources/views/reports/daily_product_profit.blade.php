@@ -17,7 +17,10 @@
             <h1 class="page-title">Daily Product Profit Report (পণ্যভিত্তিক লাভ রিপোর্ট)</h1>
             <p class="page-description">Detailed item-level profit margin analysis based on sale price and purchase cost snapshots.</p>
         </div>
-        <button onclick="window.print()" class="btn btn-primary">🖨️ Print Profit Report</button>
+        <div style="display: flex; gap: 0.5rem;">
+            <a href="{{ request()->fullUrlWithQuery(['export' => 'csv']) }}" class="btn btn-secondary">⬇ CSV</a>
+            <button onclick="window.print()" class="btn btn-primary">🖨️ Print Profit Report</button>
+        </div>
     </div>
 </div>
 

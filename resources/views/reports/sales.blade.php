@@ -17,7 +17,10 @@
             <h1 class="page-title">Sales Report (বিক্রয় মেমো রিপোর্ট)</h1>
             <p class="page-description">Detailed list of sales invoices, payments, and remaining customer dues.</p>
         </div>
-        <button onclick="window.print()" class="btn btn-primary">🖨️ Print Sales Report</button>
+        <div style="display: flex; gap: 0.5rem;">
+            <a href="{{ request()->fullUrlWithQuery(['export' => 'csv']) }}" class="btn btn-secondary">⬇ CSV</a>
+            <button onclick="window.print()" class="btn btn-primary">🖨️ Print Sales Report</button>
+        </div>
     </div>
 </div>
 

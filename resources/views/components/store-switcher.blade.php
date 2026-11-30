@@ -4,8 +4,8 @@
     $activeBranch = \App\Models\Branch::find($activeBranchId);
     $allBranches = \App\Models\Branch::where('status', 'active')->get();
     
-    // Only Admin / Owner can switch branches! Cashier is LOCKED.
-    $canSwitchBranch = $user && ($user->isSuperAdmin() || $user->hasRole('owner'));
+    // Only Admin / Owner / Super-admin can switch branches! Cashier is LOCKED.
+    $canSwitchBranch = $user && $user->isAdmin();
 @endphp
 
 <div class="branch-switcher-container" id="branchSwitcherContainer" style="position: relative; display: inline-flex; align-items: center;">

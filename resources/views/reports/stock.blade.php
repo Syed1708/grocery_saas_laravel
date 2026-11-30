@@ -17,7 +17,10 @@
             <h1 class="page-title">Product Stock & Inventory Report (পণ্য মজুদ খতিয়ান)</h1>
             <p class="page-description">Filter inventory valuation at wholesale cost vs retail selling price.</p>
         </div>
-        <button onclick="window.print()" class="btn btn-primary">🖨️ Print Stock Report</button>
+        <div style="display: flex; gap: 0.5rem;">
+            <a href="{{ request()->fullUrlWithQuery(['export' => 'csv']) }}" class="btn btn-secondary">⬇ CSV</a>
+            <button onclick="window.print()" class="btn btn-primary">🖨️ Print Stock Report</button>
+        </div>
     </div>
 </div>
 
@@ -105,6 +108,10 @@
 
     @include('reports.partials.footer')
 </div>
+
+@if($products->hasPages())
+<div class="pagination no-print" style="margin-top: 1rem;">{{ $products->links() }}</div>
+@endif
 
 @include('reports.partials.print-styles')
 @endsection

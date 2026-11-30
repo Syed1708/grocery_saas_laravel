@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\LedgerHelper;
+use App\Helpers\PaymentMethods;
 use App\Models\Branch;
 use App\Models\Product;
 use App\Models\ProductStock;
@@ -21,7 +23,7 @@ class PurchaseController extends Controller
             $s = $request->search;
             $query->where(function ($q) use ($s) {
                 $q->where('chalan_no', 'like', "%{$s}%")
-                    ->orWhereHas('supplier', fn($sq) => $sq->where('name', 'like', "%{$s}%"));
+                    ->orWhereHas('supplier', fn ($sq) => $sq->where('name', 'like', "%{$s}%"));
             });
         }
 
@@ -36,7 +38,6 @@ class PurchaseController extends Controller
         return view('purchases.index', compact('purchases', 'totalPurchases', 'totalDue'));
     }
 
-
     public function create()
     {
         // 🚀 Fetch all active suppliers and products for the manual dropdowns
@@ -49,7 +50,7 @@ class PurchaseController extends Controller
                 ?? Branch::first()?->id
         );
 
-        $autoChalan = 'CHAL-' . date('ymd') . '-' . rand(100, 999);
+        $autoChalan = 'CHAL-'.date('ymd').'-'.rand(100, 999);
 
         return view('purchases.create', compact('suppliers', 'products', 'activeBranch', 'autoChalan'));
     }
@@ -87,34 +88,32 @@ class PurchaseController extends Controller
 
         return response()->json($products->map(function ($p) {
             return [
-                'id'             => $p->id,
-                'name'           => $p->name,
-                'barcode'        => $p->barcode,
-                'unit_id'        => $p->unit_id,
-                'unit_name'      => $p->unit ? $p->unit->short_code : 'pc',
+                'id' => $p->id,
+                'name' => $p->name,
+                'barcode' => $p->barcode,
+                'unit_id' => $p->unit_id,
+                'unit_name' => $p->unit ? $p->unit->short_code : 'pc',
                 'purchase_price' => (float) $p->purchase_price,
-                'current_stock'  => $p->currentStock(),
+                'current_stock' => $p->currentStock(),
             ];
         }));
     }
 
-    
-
     public function store(Request $request)
     {
         $request->validate([
-            'supplier_id'        => 'required|exists:suppliers,id',
-            'chalan_no'          => 'required|string|max:100|unique:purchases,chalan_no',
-            'purchase_date'      => 'required|date',
-            'payment_method'     => 'required|string|in:cash,bank,bkash,nagad',
-            'paid_amount'        => 'required|numeric|min:0',
-            'discount'           => 'nullable|numeric|min:0',
-            'transport_cost'     => 'nullable|numeric|min:0',
-            'vat_percent'        => 'nullable|numeric|min:0|max:100',
-            'items'              => 'required|array|min:1',
+            'supplier_id' => 'required|exists:suppliers,id',
+            'chalan_no' => 'required|string|max:100|unique:purchases,chalan_no',
+            'purchase_date' => 'required|date',
+            'payment_method' => 'required|string|'.PaymentMethods::rule(),
+            'paid_amount' => 'required|numeric|min:0',
+            'discount' => 'nullable|numeric|min:0',
+            'transport_cost' => 'nullable|numeric|min:0',
+            'vat_percent' => 'nullable|numeric|min:0|max:100',
+            'items' => 'required|array|min:1',
             'items.*.product_id' => 'required|exists:products,id',
-            'items.*.quantity'   => 'required|numeric|gt:0',
-            'items.*.unit_cost'  => 'required|numeric|min:0',
+            'items.*.quantity' => 'required|numeric|gt:0',
+            'items.*.unit_cost' => 'required|numeric|min:0',
             'items.*.commission' => 'nullable|numeric|min:0',
         ]);
 
@@ -158,23 +157,23 @@ class PurchaseController extends Controller
 
             // 1. Create Purchase Invoice
             $purchase = Purchase::create([
-                'branch_id'      => $activeBranchId,
-                'supplier_id'    => $supplier->id,
-                'chalan_no'      => $request->chalan_no,
-                'purchase_date'  => $request->purchase_date,
-                'subtotal'       => $subtotal,
+                'branch_id' => $activeBranchId,
+                'supplier_id' => $supplier->id,
+                'chalan_no' => $request->chalan_no,
+                'purchase_date' => $request->purchase_date,
+                'subtotal' => $subtotal,
                 'total_quantity' => $totalQty,
-                'discount'       => $discount,
+                'discount' => $discount,
                 'transport_cost' => $transport,
-                'vat_percent'    => $vatPercent,
-                'vat_amount'     => $vatAmount,
-                'grand_total'    => $grandTotal,
-                'previous_due'   => $previousDue,
-                'paid_amount'    => $paid,
-                'due_amount'     => max(0, $grandTotal - $paid),
+                'vat_percent' => $vatPercent,
+                'vat_amount' => $vatAmount,
+                'grand_total' => $grandTotal,
+                'previous_due' => $previousDue,
+                'paid_amount' => $paid,
+                'due_amount' => max(0, $grandTotal - $paid),
                 'payment_method' => $request->payment_method,
                 'payment_status' => $paymentStatus,
-                'notes'          => $request->notes,
+                'notes' => $request->notes,
             ]);
 
             // 2. Process Items: Stock Auto-Increment, Commission & Cost Update
@@ -187,12 +186,12 @@ class PurchaseController extends Controller
 
                 PurchaseItem::create([
                     'purchase_id' => $purchase->id,
-                    'product_id'  => $product->id,
-                    'unit_id'     => $product->unit_id,
-                    'quantity'    => $qty,
-                    'unit_cost'   => $cost,
-                    'commission'  => $comm,
-                    'line_total'  => $lineTotal,
+                    'product_id' => $product->id,
+                    'unit_id' => $product->unit_id,
+                    'quantity' => $qty,
+                    'unit_cost' => $cost,
+                    'commission' => $comm,
+                    'line_total' => $lineTotal,
                 ]);
 
                 // Increment branch stock
@@ -216,6 +215,17 @@ class PurchaseController extends Controller
                 $extraPaid = $paid - $grandTotal;
                 $supplier->decrement('current_due', min($supplier->current_due, $extraPaid));
             }
+
+            // 4. Move the paid money out of the funding account
+            LedgerHelper::postOut(
+                $request->payment_method,
+                min($paid, $grandTotal),
+                'purchase',
+                'Purchase',
+                $purchase->id,
+                $purchase->chalan_no,
+                'ক্রয় চালান পরিশোধ'
+            );
         });
 
         return redirect()->route('purchases.index')->with('success', 'চালান সফলভাবে সম্পন্ন হয়েছে! স্টক ও মহাজন খাতা আপডেট করা হয়েছে।');
@@ -224,9 +234,9 @@ class PurchaseController extends Controller
     public function show(Purchase $purchase)
     {
         $purchase->load(['supplier', 'items.product.unit', 'branch']);
+
         return view('purchases.show', compact('purchase'));
     }
-
 
     // In app/Http/Controllers/PurchaseController.php
 
@@ -243,18 +253,18 @@ class PurchaseController extends Controller
     public function update(Request $request, Purchase $purchase)
     {
         $request->validate([
-            'supplier_id'        => 'required|exists:suppliers,id',
-            'chalan_no'          => 'required|string|max:100|unique:purchases,chalan_no,' . $purchase->id,
-            'purchase_date'      => 'required|date',
-            'payment_method'     => 'required|string|in:cash,bank,bkash,nagad',
-            'paid_amount'        => 'required|numeric|min:0',
-            'discount'           => 'nullable|numeric|min:0',
-            'transport_cost'     => 'nullable|numeric|min:0',
-            'vat_percent'        => 'nullable|numeric|min:0|max:100',
-            'items'              => 'required|array|min:1',
+            'supplier_id' => 'required|exists:suppliers,id',
+            'chalan_no' => 'required|string|max:100|unique:purchases,chalan_no,'.$purchase->id,
+            'purchase_date' => 'required|date',
+            'payment_method' => 'required|string|'.PaymentMethods::rule(),
+            'paid_amount' => 'required|numeric|min:0',
+            'discount' => 'nullable|numeric|min:0',
+            'transport_cost' => 'nullable|numeric|min:0',
+            'vat_percent' => 'nullable|numeric|min:0|max:100',
+            'items' => 'required|array|min:1',
             'items.*.product_id' => 'required|exists:products,id',
-            'items.*.quantity'   => 'required|numeric|gt:0',
-            'items.*.unit_cost'  => 'required|numeric|min:0',
+            'items.*.quantity' => 'required|numeric|gt:0',
+            'items.*.unit_cost' => 'required|numeric|min:0',
             'items.*.commission' => 'nullable|numeric|min:0',
         ]);
 
@@ -269,6 +279,9 @@ class PurchaseController extends Controller
             if ($purchase->due_amount > 0) {
                 Supplier::where('id', $purchase->supplier_id)->decrement('current_due', $purchase->due_amount);
             }
+
+            // Reverse the money this chalan previously took out of accounts
+            LedgerHelper::reverse('Purchase', $purchase->id);
 
             // 2. CALCULATE NEW TOTALS
             $subtotal = 0;
@@ -302,21 +315,21 @@ class PurchaseController extends Controller
 
             // 3. UPDATE PURCHASE INVOICE
             $purchase->update([
-                'supplier_id'    => $request->supplier_id,
-                'chalan_no'      => $request->chalan_no,
-                'purchase_date'  => $request->purchase_date,
-                'subtotal'       => $subtotal,
+                'supplier_id' => $request->supplier_id,
+                'chalan_no' => $request->chalan_no,
+                'purchase_date' => $request->purchase_date,
+                'subtotal' => $subtotal,
                 'total_quantity' => $totalQty,
-                'discount'       => $discount,
+                'discount' => $discount,
                 'transport_cost' => $transport,
-                'vat_percent'    => $vatPercent,
-                'vat_amount'     => $vatAmount,
-                'grand_total'    => $grandTotal,
-                'paid_amount'    => $paid,
-                'due_amount'     => $due,
+                'vat_percent' => $vatPercent,
+                'vat_amount' => $vatAmount,
+                'grand_total' => $grandTotal,
+                'paid_amount' => $paid,
+                'due_amount' => $due,
                 'payment_method' => $request->payment_method,
                 'payment_status' => $paymentStatus,
-                'notes'          => $request->notes,
+                'notes' => $request->notes,
             ]);
 
             // 4. RE-CREATE ITEMS & APPLY NEW STOCK INCREMENTS
@@ -330,12 +343,12 @@ class PurchaseController extends Controller
 
                 PurchaseItem::create([
                     'purchase_id' => $purchase->id,
-                    'product_id'  => $product->id,
-                    'unit_id'     => $product->unit_id,
-                    'quantity'    => $qty,
-                    'unit_cost'   => $cost,
-                    'commission'  => $comm,
-                    'line_total'  => ($qty * $cost) - $comm,
+                    'product_id' => $product->id,
+                    'unit_id' => $product->unit_id,
+                    'quantity' => $qty,
+                    'unit_cost' => $cost,
+                    'commission' => $comm,
+                    'line_total' => ($qty * $cost) - $comm,
                 ]);
 
                 // Increment stock with new quantity
@@ -353,11 +366,23 @@ class PurchaseController extends Controller
             if ($due > 0) {
                 Supplier::where('id', $request->supplier_id)->increment('current_due', $due);
             }
+
+            // 6. POST THE NEW PAYMENT OUT OF THE MATCHING ACCOUNT
+            LedgerHelper::postOut(
+                $request->payment_method,
+                min($paid, $grandTotal),
+                'purchase',
+                'Purchase',
+                $purchase->id,
+                $purchase->chalan_no,
+                'ক্রয় চালান সংশোধন'
+            );
         });
 
         return redirect()->route('purchases.show', ['purchase' => $purchase->id])
             ->with('success', 'ক্রয় চালান সফলভাবে আপডেট করা হয়েছে এবং স্টক পুনর্গণনা করা হয়েছে!');
     }
+
     public function destroy(Purchase $purchase)
     {
         DB::transaction(function () use ($purchase) {
@@ -370,6 +395,8 @@ class PurchaseController extends Controller
             if ($purchase->due_amount > 0) {
                 Supplier::where('id', $purchase->supplier_id)->decrement('current_due', $purchase->due_amount);
             }
+
+            LedgerHelper::reverse('Purchase', $purchase->id);
 
             $purchase->items()->delete();
             $purchase->delete();

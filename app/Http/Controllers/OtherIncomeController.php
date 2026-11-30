@@ -2,9 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\LedgerHelper;
+use App\Helpers\PaymentMethods;
 use App\Models\Branch;
 use App\Models\OtherIncome;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class OtherIncomeController extends Controller
 {
@@ -21,8 +24,8 @@ class OtherIncomeController extends Controller
 
         $incomes = $query->latest('income_date')->paginate(15)->withQueryString();
         $totalIncomeThisMonth = OtherIncome::whereMonth('income_date', now()->month)
-                                           ->whereYear('income_date', now()->year)
-                                           ->sum('amount');
+            ->whereYear('income_date', now()->year)
+            ->sum('amount');
         $totalIncomeAll = OtherIncome::sum('amount');
 
         return view('incomes.index', compact('incomes', 'totalIncomeThisMonth', 'totalIncomeAll'));
@@ -30,20 +33,21 @@ class OtherIncomeController extends Controller
 
     public function create()
     {
-        $autoReceipt = 'INC-' . date('ymd') . '-' . rand(100, 999);
+        $autoReceipt = 'INC-'.date('ymd').'-'.rand(100, 999);
+
         return view('incomes.create', compact('autoReceipt'));
     }
 
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'income_source'  => 'required|string|max:191',
-            'receipt_no'     => 'required|string|unique:other_incomes,receipt_no',
-            'income_date'    => 'required|date',
-            'amount'         => 'required|numeric|gt:0',
-            'payment_method' => 'required|string|in:cash,bank,bkash,nagad',
-            'reference'      => 'nullable|string|max:100',
-            'note'           => 'nullable|string',
+            'income_source' => 'required|string|max:191',
+            'receipt_no' => 'required|string|unique:other_incomes,receipt_no',
+            'income_date' => 'required|date',
+            'amount' => 'required|numeric|gt:0',
+            'payment_method' => 'required|string|'.PaymentMethods::rule(),
+            'reference' => 'nullable|string|max:100',
+            'note' => 'nullable|string',
         ]);
 
         $activeBranchId = session('active_branch_id') ?? Branch::where('is_main', true)->value('id') ?? Branch::first()?->id;
@@ -51,7 +55,19 @@ class OtherIncomeController extends Controller
         $validated['branch_id'] = $activeBranchId;
         $validated['user_id'] = auth()->id();
 
-        OtherIncome::create($validated);
+        DB::transaction(function () use ($validated) {
+            $income = OtherIncome::create($validated);
+
+            LedgerHelper::postIn(
+                $validated['payment_method'],
+                (float) $validated['amount'],
+                'income',
+                'OtherIncome',
+                $income->id,
+                $validated['receipt_no'],
+                $validated['income_source']
+            );
+        });
 
         return redirect()->route('incomes.index')->with('success', 'অন্যান্য আয় সফলভাবে যুক্ত করা হয়েছে!');
     }
@@ -64,23 +80,41 @@ class OtherIncomeController extends Controller
     public function update(Request $request, OtherIncome $income)
     {
         $validated = $request->validate([
-            'income_source'  => 'required|string|max:191',
-            'receipt_no'     => 'required|string|unique:other_incomes,receipt_no,' . $income->id,
-            'income_date'    => 'required|date',
-            'amount'         => 'required|numeric|gt:0',
-            'payment_method' => 'required|string|in:cash,bank,bkash,nagad',
-            'reference'      => 'nullable|string|max:100',
-            'note'           => 'nullable|string',
+            'income_source' => 'required|string|max:191',
+            'receipt_no' => 'required|string|unique:other_incomes,receipt_no,'.$income->id,
+            'income_date' => 'required|date',
+            'amount' => 'required|numeric|gt:0',
+            'payment_method' => 'required|string|'.PaymentMethods::rule(),
+            'reference' => 'nullable|string|max:100',
+            'note' => 'nullable|string',
         ]);
 
-        $income->update($validated);
+        DB::transaction(function () use ($validated, $income) {
+            LedgerHelper::reverse('OtherIncome', $income->id);
+
+            $income->update($validated);
+
+            LedgerHelper::postIn(
+                $validated['payment_method'],
+                (float) $validated['amount'],
+                'income',
+                'OtherIncome',
+                $income->id,
+                $validated['receipt_no'],
+                $validated['income_source']
+            );
+        });
 
         return redirect()->route('incomes.index')->with('success', 'আয়ের তথ্য আপডেট করা হয়েছে!');
     }
 
     public function destroy(OtherIncome $income)
     {
-        $income->delete();
+        DB::transaction(function () use ($income) {
+            LedgerHelper::reverse('OtherIncome', $income->id);
+            $income->delete();
+        });
+
         return redirect()->route('incomes.index')->with('success', 'আয়ের রেকর্ড মুছে ফেলা হয়েছে!');
     }
 }

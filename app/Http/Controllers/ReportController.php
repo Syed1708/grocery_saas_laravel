@@ -2,14 +2,22 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\CsvHelper;
+use App\Models\Branch;
+use App\Models\Category;
 use App\Models\Customer;
 use App\Models\CustomerPayment;
 use App\Models\Expense;
 use App\Models\OtherIncome;
+use App\Models\Partner;
+use App\Models\PartnerRation;
+use App\Models\PartnerTransaction;
+use App\Models\Payroll;
 use App\Models\Product;
 use App\Models\Purchase;
 use App\Models\Sale;
 use App\Models\SaleItem;
+use App\Models\SaleReturnItem;
 use App\Models\ShopSetting;
 use App\Models\Supplier;
 use App\Models\SupplierPayment;
@@ -22,46 +30,59 @@ class ReportController extends Controller
     private function getShopInfo(): array
     {
         return [
-            'name'       => ShopSetting::get('shop_name', 'মেসার্স মদিনা জেনারেল স্টোর'),
-            'name_en'    => ShopSetting::get('shop_name_en', 'Madina General Store'),
-            'address'    => ShopSetting::get('address', 'দোকান নং ১২, কাওরান বাজার, ঢাকা'),
-            'phone'      => ShopSetting::get('phone', '01712345678'),
-            'email'      => ShopSetting::get('email', 'info@madinastore.test'),
+            'name' => ShopSetting::get('shop_name', 'মেসার্স মদিনা জেনারেল স্টোর'),
+            'name_en' => ShopSetting::get('shop_name_en', 'Madina General Store'),
+            'address' => ShopSetting::get('address', 'দোকান নং ১২, কাওরান বাজার, ঢাকা'),
+            'phone' => ShopSetting::get('phone', '01712345678'),
+            'email' => ShopSetting::get('email', 'info@madinastore.test'),
             'print_time' => now()->format('d M, Y h:i A'),
         ];
+    }
+
+    /**
+     * Inclusive date-range filter.
+     *
+     * `date` columns are stored as "YYYY-MM-DD 00:00:00" by Laravel's cast, so a
+     * bare whereBetween([$from, $to]) with date-only strings silently drops the
+     * whole end date. whereDate compares only the date part, keeping it inclusive.
+     */
+    private function dateRange($query, string $column, string $fromDate, string $toDate)
+    {
+        return $query->whereDate($column, '>=', $fromDate)
+            ->whereDate($column, '<=', $toDate);
     }
 
     // 1. Balance Report (দৈনিক ক্যাশ ও সার্বিক ব্যালেন্স রিপোর্ট)
     public function balanceReport(Request $request)
     {
         $fromDate = $request->input('from_date', now()->toDateString());
-        $toDate   = $request->input('to_date', now()->toDateString());
-        $shop     = $this->getShopInfo();
+        $toDate = $request->input('to_date', now()->toDateString());
+        $shop = $this->getShopInfo();
 
         // 1. Sales Breakdown
-        $salesQuery = Sale::whereBetween('sale_date', [$fromDate, $toDate]);
-        $cashSales   = (float) (clone $salesQuery)->where('payment_method', 'cash')->sum('paid_amount');
-        $bkashSales  = (float) (clone $salesQuery)->where('payment_method', 'bkash')->sum('paid_amount');
-        $nagadSales  = (float) (clone $salesQuery)->whereIn('payment_method', ['nagad', 'rocket'])->sum('paid_amount');
-        $bankSales   = (float) (clone $salesQuery)->where('payment_method', 'bank')->sum('paid_amount');
-        $mixedSales  = (float) (clone $salesQuery)->where('payment_method', 'mixed')->sum('paid_amount');
-        $dueSales    = (float) (clone $salesQuery)->sum('due_amount');
-        $totalSales  = (float) (clone $salesQuery)->sum('grand_total');
+        $salesQuery = $this->dateRange(Sale::query(), 'sale_date', $fromDate, $toDate);
+        $cashSales = (float) (clone $salesQuery)->where('payment_method', 'cash')->sum('paid_amount');
+        $bkashSales = (float) (clone $salesQuery)->where('payment_method', 'bkash')->sum('paid_amount');
+        $nagadSales = (float) (clone $salesQuery)->whereIn('payment_method', ['nagad', 'rocket'])->sum('paid_amount');
+        $bankSales = (float) (clone $salesQuery)->where('payment_method', 'bank')->sum('paid_amount');
+        $mixedSales = (float) (clone $salesQuery)->where('payment_method', 'mixed')->sum('paid_amount');
+        $dueSales = (float) (clone $salesQuery)->sum('due_amount');
+        $totalSales = (float) (clone $salesQuery)->sum('grand_total');
 
         // Total Cash from sales (cash + direct cash portion)
         $totalSalesCash = $cashSales + $mixedSales;
 
         // 2. Collection & Incomes
-        $dueCollection = (float) CustomerPayment::whereBetween('payment_date', [$fromDate, $toDate])->sum('amount');
-        $otherIncome   = (float) OtherIncome::whereBetween('income_date', [$fromDate, $toDate])->sum('amount');
+        $dueCollection = (float) $this->dateRange(CustomerPayment::query(), 'payment_date', $fromDate, $toDate)->sum('amount');
+        $otherIncome = (float) $this->dateRange(OtherIncome::query(), 'income_date', $fromDate, $toDate)->sum('amount');
         $totalReceipts = $totalSalesCash + $dueCollection + $otherIncome;
 
-// 3. Purchases & Payments
-        $purchasesQuery = Purchase::whereBetween('purchase_date', [$fromDate, $toDate]);
-        $paidPurchase   = (float) (clone $purchasesQuery)->sum('paid_amount');
-        $duePurchase    = (float) (clone $purchasesQuery)->sum('due_amount');
-        $duePaid        = (float) SupplierPayment::whereBetween('payment_date', [$fromDate, $toDate])->sum('amount');
-        $expense        = (float) Expense::whereBetween('expense_date', [$fromDate, $toDate])->sum('amount');
+        // 3. Purchases & Payments
+        $purchasesQuery = $this->dateRange(Purchase::query(), 'purchase_date', $fromDate, $toDate);
+        $paidPurchase = (float) (clone $purchasesQuery)->sum('paid_amount');
+        $duePurchase = (float) (clone $purchasesQuery)->sum('due_amount');
+        $duePaid = (float) $this->dateRange(SupplierPayment::query(), 'payment_date', $fromDate, $toDate)->sum('amount');
+        $expense = (float) $this->dateRange(Expense::query(), 'expense_date', $fromDate, $toDate)->sum('amount');
 
         // Salary / Payroll check (Auto-detects column name)
         $salaryExpense = 0.00;
@@ -76,15 +97,15 @@ class ReportController extends Controller
             }
 
             if ($payrollCol) {
-                $dateCol = Schema::hasColumn('payrolls', 'payment_date') 
-                    ? 'payment_date' 
+                $dateCol = Schema::hasColumn('payrolls', 'payment_date')
+                    ? 'payment_date'
                     : (Schema::hasColumn('payrolls', 'paid_at') ? 'paid_at' : 'created_at');
 
                 $salaryQuery = DB::table('payrolls');
                 if ($dateCol === 'created_at') {
-                    $salaryQuery->whereBetween('created_at', [$fromDate . ' 00:00:00', $toDate . ' 23:59:59']);
+                    $salaryQuery->whereBetween('created_at', [$fromDate.' 00:00:00', $toDate.' 23:59:59']);
                 } else {
-                    $salaryQuery->whereBetween($dateCol, [$fromDate, $toDate]);
+                    $salaryQuery->whereDate($dateCol, '>=', $fromDate)->whereDate($dateCol, '<=', $toDate);
                 }
 
                 $salaryExpense += (float) $salaryQuery->sum($payrollCol);
@@ -93,7 +114,28 @@ class ReportController extends Controller
 
         // 4. Total In Hand Calculation
         $totalPayments = $paidPurchase + $duePaid + $expense + $salaryExpense;
-        $totalInHand   = $totalReceipts - $totalPayments;
+        $totalInHand = $totalReceipts - $totalPayments;
+
+        if ($request->input('export') === 'csv') {
+            return CsvHelper::stream(
+                "balance-report_{$fromDate}_to_{$toDate}",
+                ['Section', 'Line', 'Amount (BDT)'],
+                [
+                    ['Receipts', 'Cash Sales', round($totalSalesCash, 2)],
+                    ['Receipts', 'Due Collection', round($dueCollection, 2)],
+                    ['Receipts', 'Other Income', round($otherIncome, 2)],
+                    ['Receipts', 'Total Receipts', round($totalReceipts, 2)],
+                    ['Payments', 'Purchases Paid', round($paidPurchase, 2)],
+                    ['Payments', 'Supplier Due Paid', round($duePaid, 2)],
+                    ['Payments', 'Expenses', round($expense, 2)],
+                    ['Payments', 'Payroll', round($salaryExpense, 2)],
+                    ['Payments', 'Total Payments', round($totalPayments, 2)],
+                    ['Balance', 'Cash In Hand', round($totalInHand, 2)],
+                    ['Sales', 'Total Sales', round($totalSales, 2)],
+                    ['Sales', 'Outstanding Due', round($dueSales, 2)],
+                ]
+            );
+        }
 
         return view('reports.balance', compact(
             'fromDate', 'toDate', 'shop', 'cashSales', 'bkashSales', 'nagadSales', 'bankSales',
@@ -107,16 +149,38 @@ class ReportController extends Controller
     public function dueCollectionReport(Request $request)
     {
         $fromDate = $request->input('from_date', now()->startOfMonth()->toDateString());
-        $toDate   = $request->input('to_date', now()->toDateString());
-        $shop     = $this->getShopInfo();
+        $toDate = $request->input('to_date', now()->toDateString());
+        $shop = $this->getShopInfo();
 
         $payments = CustomerPayment::with(['customer', 'branch'])
-            ->whereBetween('payment_date', [$fromDate, $toDate])
+            ->whereDate('payment_date', '>=', $fromDate)
+            ->whereDate('payment_date', '<=', $toDate)
             ->latest('payment_date')
             ->paginate(25)
             ->withQueryString();
 
-        $totalAmount = CustomerPayment::whereBetween('payment_date', [$fromDate, $toDate])->sum('amount');
+        $totalAmount = $this->dateRange(CustomerPayment::query(), 'payment_date', $fromDate, $toDate)->sum('amount');
+
+        if ($request->input('export') === 'csv') {
+            $rows = CustomerPayment::with('customer')
+                ->whereDate('payment_date', '>=', $fromDate)
+                ->whereDate('payment_date', '<=', $toDate)
+                ->orderBy('payment_date')
+                ->get()
+                ->map(fn ($p) => [
+                    $p->receipt_no,
+                    $p->payment_date?->format('Y-m-d'),
+                    $p->customer?->name ?? '',
+                    (float) $p->amount,
+                    $p->payment_method,
+                ]);
+
+            return CsvHelper::stream(
+                "due-collection_{$fromDate}_to_{$toDate}",
+                ['Receipt', 'Date', 'Customer', 'Amount (BDT)', 'Method'],
+                $rows
+            );
+        }
 
         return view('reports.due_collection', compact('payments', 'totalAmount', 'fromDate', 'toDate', 'shop'));
     }
@@ -125,16 +189,38 @@ class ReportController extends Controller
     public function duePaidReport(Request $request)
     {
         $fromDate = $request->input('from_date', now()->startOfMonth()->toDateString());
-        $toDate   = $request->input('to_date', now()->toDateString());
-        $shop     = $this->getShopInfo();
+        $toDate = $request->input('to_date', now()->toDateString());
+        $shop = $this->getShopInfo();
 
         $payments = SupplierPayment::with(['supplier', 'branch'])
-            ->whereBetween('payment_date', [$fromDate, $toDate])
+            ->whereDate('payment_date', '>=', $fromDate)
+            ->whereDate('payment_date', '<=', $toDate)
             ->latest('payment_date')
             ->paginate(25)
             ->withQueryString();
 
-        $totalAmount = SupplierPayment::whereBetween('payment_date', [$fromDate, $toDate])->sum('amount');
+        $totalAmount = $this->dateRange(SupplierPayment::query(), 'payment_date', $fromDate, $toDate)->sum('amount');
+
+        if ($request->input('export') === 'csv') {
+            $rows = SupplierPayment::with('supplier')
+                ->whereDate('payment_date', '>=', $fromDate)
+                ->whereDate('payment_date', '<=', $toDate)
+                ->orderBy('payment_date')
+                ->get()
+                ->map(fn ($p) => [
+                    $p->voucher_no,
+                    $p->payment_date?->format('Y-m-d'),
+                    $p->supplier?->name ?? '',
+                    (float) $p->amount,
+                    $p->payment_method,
+                ]);
+
+            return CsvHelper::stream(
+                "due-paid_{$fromDate}_to_{$toDate}",
+                ['Voucher', 'Date', 'Supplier', 'Amount (BDT)', 'Method'],
+                $rows
+            );
+        }
 
         return view('reports.due_paid', compact('payments', 'totalAmount', 'fromDate', 'toDate', 'shop'));
     }
@@ -143,11 +229,10 @@ class ReportController extends Controller
     public function saleReport(Request $request)
     {
         $fromDate = $request->input('from_date', now()->toDateString());
-        $toDate   = $request->input('to_date', now()->toDateString());
-        $shop     = $this->getShopInfo();
+        $toDate = $request->input('to_date', now()->toDateString());
+        $shop = $this->getShopInfo();
 
-        $query = Sale::with(['customer', 'cashier'])
-            ->whereBetween('sale_date', [$fromDate, $toDate]);
+        $query = $this->dateRange(Sale::with(['customer', 'cashier']), 'sale_date', $fromDate, $toDate);
 
         if ($request->filled('payment_status')) {
             $query->where('payment_status', $request->payment_status);
@@ -155,8 +240,28 @@ class ReportController extends Controller
 
         $sales = $query->latest('sale_date')->paginate(25)->withQueryString();
         $totalGrand = (float) (clone $query)->sum('grand_total');
-        $totalPaid  = (float) (clone $query)->sum('paid_amount');
-        $totalDue   = (float) (clone $query)->sum('due_amount');
+        $totalPaid = (float) (clone $query)->sum('paid_amount');
+        $totalDue = (float) (clone $query)->sum('due_amount');
+
+        if ($request->input('export') === 'csv') {
+            // Export the WHOLE filtered set, never only the current page.
+            $rows = (clone $query)->latest('sale_date')->get()->map(fn ($s) => [
+                $s->invoice_no,
+                $s->sale_date?->format('Y-m-d'),
+                $s->customer?->name ?? 'Walk-in',
+                $s->cashier?->name ?? '',
+                (float) $s->grand_total,
+                (float) $s->paid_amount,
+                (float) $s->due_amount,
+                $s->payment_status,
+            ]);
+
+            return CsvHelper::stream(
+                "sales-report_{$fromDate}_to_{$toDate}",
+                ['Invoice', 'Date', 'Customer', 'Cashier', 'Total (BDT)', 'Paid (BDT)', 'Due (BDT)', 'Status'],
+                $rows
+            );
+        }
 
         return view('reports.sales', compact('sales', 'totalGrand', 'totalPaid', 'totalDue', 'fromDate', 'toDate', 'shop'));
     }
@@ -165,71 +270,121 @@ class ReportController extends Controller
     public function purchaseReport(Request $request)
     {
         $fromDate = $request->input('from_date', now()->startOfMonth()->toDateString());
-        $toDate   = $request->input('to_date', now()->toDateString());
-        $shop     = $this->getShopInfo();
+        $toDate = $request->input('to_date', now()->toDateString());
+        $shop = $this->getShopInfo();
 
-        $purchases = Purchase::with(['supplier', 'branch'])
-            ->whereBetween('purchase_date', [$fromDate, $toDate])
+        $purchases = $this->dateRange(Purchase::with(['supplier', 'branch']), 'purchase_date', $fromDate, $toDate)
             ->latest('purchase_date')
             ->paginate(25)
             ->withQueryString();
 
-        $totalGrand = Purchase::whereBetween('purchase_date', [$fromDate, $toDate])->sum('grand_total');
-        $totalPaid  = Purchase::whereBetween('purchase_date', [$fromDate, $toDate])->sum('paid_amount');
-        $totalDue   = Purchase::whereBetween('purchase_date', [$fromDate, $toDate])->sum('due_amount');
+        $totalGrand = $this->dateRange(Purchase::query(), 'purchase_date', $fromDate, $toDate)->sum('grand_total');
+        $totalPaid = $this->dateRange(Purchase::query(), 'purchase_date', $fromDate, $toDate)->sum('paid_amount');
+        $totalDue = $this->dateRange(Purchase::query(), 'purchase_date', $fromDate, $toDate)->sum('due_amount');
+
+        if ($request->input('export') === 'csv') {
+            $rows = $this->dateRange(Purchase::with('supplier'), 'purchase_date', $fromDate, $toDate)
+                ->orderBy('purchase_date')
+                ->get()
+                ->map(fn ($p) => [
+                    $p->chalan_no,
+                    $p->purchase_date?->format('Y-m-d'),
+                    $p->supplier?->name ?? '',
+                    (float) $p->grand_total,
+                    (float) $p->paid_amount,
+                    (float) $p->due_amount,
+                    $p->payment_status,
+                ]);
+
+            return CsvHelper::stream(
+                "purchase-report_{$fromDate}_to_{$toDate}",
+                ['Chalan', 'Date', 'Supplier', 'Total (BDT)', 'Paid (BDT)', 'Due (BDT)', 'Status'],
+                $rows
+            );
+        }
 
         return view('reports.purchases', compact('purchases', 'totalGrand', 'totalPaid', 'totalDue', 'fromDate', 'toDate', 'shop'));
     }
 
-// 6. Product Stock Report (পণ্য মজুদ ও মূল্যায়ন রিপোর্ট)
+    // 6. Product Stock Report (পণ্য মজুদ ও মূল্যায়ন রিপোর্ট)
     public function productStockReport(Request $request)
     {
         $shop = $this->getShopInfo();
-        $categories = \App\Models\Category::active()->get();
+        $categories = Category::active()->get();
 
-        $query = Product::with(['unit', 'category', 'stocks'])->active();
+        $branchId = session('active_branch_id')
+            ?? Branch::where('is_main', true)->value('id')
+            ?? Branch::first()?->id;
 
-        // 1. Search by Name, SKU or Barcode
+        // Join the active branch's stock row so status filtering and totals happen
+        // in SQL instead of loading every product into memory.
+        $query = Product::query()
+            ->with(['unit', 'category'])
+            ->active()
+            ->leftJoin('product_stocks', function ($join) use ($branchId) {
+                $join->on('product_stocks.product_id', '=', 'products.id')
+                    ->where('product_stocks.branch_id', '=', $branchId);
+            })
+            ->select('products.*')
+            ->selectRaw('COALESCE(product_stocks.quantity, 0) as current_stock_count')
+            ->selectRaw('COALESCE(product_stocks.quantity, 0) * products.purchase_price as stock_cost_value')
+            ->selectRaw('COALESCE(product_stocks.quantity, 0) * products.selling_price as stock_retail_value');
+
         if ($request->filled('search')) {
             $s = $request->search;
             $query->where(function ($q) use ($s) {
-                $q->where('name', 'like', "%{$s}%")
-                  ->orWhere('name_en', 'like', "%{$s}%")
-                  ->orWhere('barcode', 'like', "%{$s}%")
-                  ->orWhere('sku', 'like', "%{$s}%");
+                $q->where('products.name', 'like', "%{$s}%")
+                    ->orWhere('products.name_en', 'like', "%{$s}%")
+                    ->orWhere('products.barcode', 'like', "%{$s}%")
+                    ->orWhere('products.sku', 'like', "%{$s}%");
             });
         }
 
-        // 2. Filter by Category
         if ($request->filled('category_id')) {
-            $query->where('category_id', $request->category_id);
+            $query->where('products.category_id', $request->category_id);
         }
 
-        $allProducts = $query->get();
-
-        // 3. Filter by Stock Status
         $statusFilter = $request->input('stock_status', 'all');
-        $products = $allProducts->filter(function ($p) use ($statusFilter) {
-            $stock = $p->currentStock();
-            $p->current_stock_count = $stock;
-            $p->stock_cost_value    = $stock * (float) $p->purchase_price;
-            $p->stock_retail_value  = $stock * (float) $p->selling_price;
 
-            if ($statusFilter === 'in_stock') {
-                return $stock > $p->alert_quantity;
-            } elseif ($statusFilter === 'low_stock') {
-                return $stock > 0 && $stock <= $p->alert_quantity;
-            } elseif ($statusFilter === 'out_of_stock') {
-                return $stock <= 0;
-            }
-            return true;
-        });
+        if ($statusFilter === 'in_stock') {
+            $query->whereRaw('COALESCE(product_stocks.quantity, 0) > products.alert_quantity');
+        } elseif ($statusFilter === 'low_stock') {
+            $query->whereRaw('COALESCE(product_stocks.quantity, 0) > 0')
+                ->whereRaw('COALESCE(product_stocks.quantity, 0) <= products.alert_quantity');
+        } elseif ($statusFilter === 'out_of_stock') {
+            $query->whereRaw('COALESCE(product_stocks.quantity, 0) <= 0');
+        }
 
-        $totalCostValuation   = $products->sum('stock_cost_value');
-        $totalRetailValuation = $products->sum('stock_retail_value');
+        // Totals cover the whole filtered set, not just the visible page.
+        $totalCostValuation = (float) (clone $query)->sum(DB::raw('COALESCE(product_stocks.quantity, 0) * products.purchase_price'));
+        $totalRetailValuation = (float) (clone $query)->sum(DB::raw('COALESCE(product_stocks.quantity, 0) * products.selling_price'));
+
+        if ($request->input('export') === 'csv') {
+            $rows = $query->orderBy('products.name')->get()->map(fn ($p) => [
+                $p->barcode,
+                $p->sku,
+                $p->name,
+                $p->category?->name ?? '',
+                (float) $p->current_stock_count,
+                $p->unit?->short_code ?? '',
+                (float) $p->purchase_price,
+                (float) $p->stock_cost_value,
+                (float) $p->selling_price,
+                (float) $p->stock_retail_value,
+            ]);
+
+            return CsvHelper::stream(
+                'stock-report_'.now()->format('Y-m-d'),
+                ['Barcode', 'SKU', 'Product', 'Category', 'Qty', 'Unit', 'Cost', 'Cost Value', 'MRP', 'Retail Value'],
+                $rows
+            );
+        }
+
+        $products = $query->orderBy('products.name')->paginate(50)->withQueryString();
 
         return view('reports.stock', compact('products', 'categories', 'totalCostValuation', 'totalRetailValuation', 'shop'));
     }
+
     // 7. Supplier Purchase Report (মহাজনভিত্তিক ক্রয় রিপোর্ট)
     public function supplierPurchaseReport(Request $request)
     {
@@ -246,13 +401,29 @@ class ReportController extends Controller
             $query = Purchase::where('supplier_id', $selectedSupplier->id);
 
             if ($request->filled('from_date') && $request->filled('to_date')) {
-                $query->whereBetween('purchase_date', [$request->from_date, $request->to_date]);
+                $query = $this->dateRange($query, 'purchase_date', $request->from_date, $request->to_date);
             }
 
             $purchases = $query->latest('purchase_date')->get();
             $totalPurchased = $purchases->sum('grand_total');
             $totalPaid = $purchases->sum('paid_amount');
             $totalDue = $purchases->sum('due_amount');
+
+            if ($request->input('export') === 'csv') {
+                $rows = $purchases->map(fn ($p) => [
+                    $p->chalan_no,
+                    $p->purchase_date?->format('Y-m-d'),
+                    (float) $p->grand_total,
+                    (float) $p->paid_amount,
+                    (float) $p->due_amount,
+                ]);
+
+                return CsvHelper::stream(
+                    "supplier-purchases_{$selectedSupplier->name}",
+                    ['Chalan', 'Date', 'Total (BDT)', 'Paid (BDT)', 'Due (BDT)'],
+                    $rows
+                );
+            }
         }
 
         return view('reports.supplier_purchases', compact(
@@ -264,11 +435,11 @@ class ReportController extends Controller
     public function dailyProductProfitReport(Request $request)
     {
         $fromDate = $request->input('from_date', now()->toDateString());
-        $toDate   = $request->input('to_date', now()->toDateString());
-        $shop     = $this->getShopInfo();
+        $toDate = $request->input('to_date', now()->toDateString());
+        $shop = $this->getShopInfo();
 
         $items = SaleItem::whereHas('sale', function ($q) use ($fromDate, $toDate) {
-            $q->whereBetween('sale_date', [$fromDate, $toDate]);
+            $this->dateRange($q, 'sale_date', $fromDate, $toDate);
         })
             ->with(['product.unit', 'product.category'])
             ->select(
@@ -283,14 +454,32 @@ class ReportController extends Controller
             ->get();
 
         $totalRevenue = $items->sum('total_revenue');
-        $totalCost    = $items->sum('total_cost');
-        $totalProfit  = $totalRevenue - $totalCost;
+        $totalCost = $items->sum('total_cost');
+        $totalProfit = $totalRevenue - $totalCost;
+
+        if ($request->input('export') === 'csv') {
+            $rows = $items->map(fn ($item) => [
+                $item->product?->name ?? '',
+                $item->product?->category?->name ?? '',
+                (float) $item->total_qty,
+                round((float) $item->avg_sale_price, 2),
+                round((float) $item->avg_purchase_cost, 2),
+                (float) $item->total_revenue,
+                (float) $item->total_cost,
+                (float) $item->total_revenue - (float) $item->total_cost,
+            ]);
+
+            return CsvHelper::stream(
+                "product-profit_{$fromDate}_to_{$toDate}",
+                ['Product', 'Category', 'Qty', 'Avg Price', 'Avg Cost', 'Revenue', 'Cost', 'Profit'],
+                $rows
+            );
+        }
 
         return view('reports.daily_product_profit', compact(
             'items', 'totalRevenue', 'totalCost', 'totalProfit', 'fromDate', 'toDate', 'shop'
         ));
     }
-
 
     // 9. Customer Ledger Report (কাস্টমার খতিয়ান ও বাকি রিপোর্ট)
     public function customerLedgerReport(Request $request)
@@ -311,8 +500,8 @@ class ReportController extends Controller
             $paymentsQuery = CustomerPayment::where('customer_id', $selectedCustomer->id);
 
             if ($request->filled('from_date') && $request->filled('to_date')) {
-                $salesQuery->whereBetween('sale_date', [$request->from_date, $request->to_date]);
-                $paymentsQuery->whereBetween('payment_date', [$request->from_date, $request->to_date]);
+                $this->dateRange($salesQuery, 'sale_date', $request->from_date, $request->to_date);
+                $this->dateRange($paymentsQuery, 'payment_date', $request->from_date, $request->to_date);
             }
 
             $sales = $salesQuery->latest('sale_date')->get();
@@ -322,11 +511,201 @@ class ReportController extends Controller
             $totalPaid = $sales->sum('paid_amount');
             $totalDue = $sales->sum('due_amount');
             $totalCollected = $payments->sum('amount');
+
+            if ($request->input('export') === 'csv') {
+                $rows = $sales->map(fn ($s) => [
+                    'Sale',
+                    $s->invoice_no,
+                    $s->sale_date?->format('Y-m-d'),
+                    (float) $s->grand_total,
+                    (float) $s->paid_amount,
+                    (float) $s->due_amount,
+                ])->merge($payments->map(fn ($p) => [
+                    'Payment',
+                    $p->receipt_no,
+                    $p->payment_date?->format('Y-m-d'),
+                    0,
+                    (float) $p->amount,
+                    0,
+                ]));
+
+                return CsvHelper::stream(
+                    "customer-ledger_{$selectedCustomer->name}",
+                    ['Record', 'Reference', 'Date', 'Total (BDT)', 'Paid (BDT)', 'Due (BDT)'],
+                    $rows
+                );
+            }
         }
 
         return view('reports.customer_ledger', compact(
             'customers', 'selectedCustomer', 'sales', 'payments',
             'totalSales', 'totalPaid', 'totalDue', 'totalCollected', 'shop'
+        ));
+    }
+
+    // 10. Profit & Loss Report (লাভ-ক্ষতি হিসাব)
+    public function profitLossReport(Request $request)
+    {
+        $shop = $this->getShopInfo();
+
+        // Rolling 365 days by default: a partial calendar month would charge full
+        // monthly rent/payroll against incomplete sales and look like a loss.
+        $fromDate = $request->input('from_date', now()->subDays(364)->toDateString());
+        $toDate = $request->input('to_date', now()->toDateString());
+
+        // 1. Revenue and COGS from sales
+        $saleAgg = $this->dateRange(Sale::query(), 'sale_date', $fromDate, $toDate)
+            ->selectRaw('COALESCE(SUM(subtotal),0) as subtotal, COALESCE(SUM(discount),0) as discount, COALESCE(SUM(grand_total),0) as grand_total')
+            ->first();
+
+        $salesSubtotal = (float) ($saleAgg->subtotal ?? 0);
+        $salesDiscount = (float) ($saleAgg->discount ?? 0);
+        $salesTotal = (float) ($saleAgg->grand_total ?? 0);
+
+        $cogs = (float) SaleItem::whereHas('sale', function ($q) use ($fromDate, $toDate) {
+            $this->dateRange($q, 'sale_date', $fromDate, $toDate);
+        })->sum(DB::raw('quantity * purchase_cost'));
+
+        // 2. Sale returns: RESTOCK reduces COGS, DAMAGED stays in COGS and becomes a loss.
+        $returnItems = SaleReturnItem::whereHas('returnRecord', function ($q) use ($fromDate, $toDate) {
+            $this->dateRange($q, 'return_date', $fromDate, $toDate);
+        })->with('product')->get();
+
+        $restockValue = 0.0;
+        $damagedValue = 0.0;
+
+        foreach ($returnItems as $item) {
+            $cost = (float) $item->product?->purchase_price;
+            $value = $cost * (float) $item->quantity;
+
+            if ($item->item_condition === 'restock') {
+                $restockValue += $value;
+            } else {
+                $damagedValue += $value;
+            }
+        }
+
+        $netCogs = max(0, $cogs - $restockValue);
+        $grossProfit = ($salesSubtotal - $salesDiscount) - $netCogs;
+
+        // 3. Operating expenses and payroll
+        $operatingExpenses = (float) $this->dateRange(Expense::query(), 'expense_date', $fromDate, $toDate)->sum('amount');
+
+        $payroll = (float) $this->dateRange(Payroll::query(), 'salary_date', $fromDate, $toDate)->sum('net_salary');
+
+        // Family drawings / household bills are equity movements, NOT operating expenses.
+        $otherIncome = (float) $this->dateRange(OtherIncome::query(), 'income_date', $fromDate, $toDate)->sum('amount');
+
+        $damagedGoodsLoss = $damagedValue;
+        $totalOpex = $operatingExpenses + $payroll + $damagedGoodsLoss;
+        $netProfit = $grossProfit - $totalOpex + $otherIncome;
+
+        if ($request->input('export') === 'csv') {
+            return CsvHelper::stream(
+                "profit-loss_{$fromDate}_to_{$toDate}",
+                ['Section', 'Line', 'Amount (BDT)'],
+                [
+                    ['Revenue', 'Sales Subtotal', round($salesSubtotal, 2)],
+                    ['Revenue', 'Discount', round($salesDiscount, 2)],
+                    ['Revenue', 'Net Revenue', round($salesSubtotal - $salesDiscount, 2)],
+                    ['COGS', 'Gross COGS', round($cogs, 2)],
+                    ['COGS', 'Restocked Returns', round($restockValue, 2)],
+                    ['COGS', 'Net COGS', round($netCogs, 2)],
+                    ['Profit', 'Gross Profit', round($grossProfit, 2)],
+                    ['Expense', 'Shop Expenses', round($operatingExpenses, 2)],
+                    ['Expense', 'Payroll', round($payroll, 2)],
+                    ['Expense', 'Damaged Goods Loss', round($damagedGoodsLoss, 2)],
+                    ['Expense', 'Total Operating Expenses', round($totalOpex, 2)],
+                    ['Income', 'Other Income', round($otherIncome, 2)],
+                    ['Profit', 'Net Profit', round($netProfit, 2)],
+                ]
+            );
+        }
+
+        return view('reports.profit_loss', compact(
+            'shop', 'fromDate', 'toDate', 'salesTotal', 'salesSubtotal', 'salesDiscount',
+            'cogs', 'netCogs', 'restockValue', 'damagedValue', 'grossProfit',
+            'operatingExpenses', 'payroll', 'otherIncome', 'damagedGoodsLoss',
+            'totalOpex', 'netProfit'
+        ));
+    }
+
+    // 11. Family / Partner Ledger Report (পারিবারিক খতিয়ান রিপোর্ট)
+    public function familyReport(Request $request)
+    {
+        $shop = $this->getShopInfo();
+
+        $fromDate = $request->input('from_date', now()->startOfYear()->toDateString());
+        $toDate = $request->input('to_date', now()->toDateString());
+
+        $partners = Partner::orderBy('name')->get();
+        $selectedPartnerId = $request->input('partner_id');
+        $statementType = $request->input('statement_type', 'all'); // all | drawings | rations
+
+        $transactions = collect();
+        $rations = collect();
+        $selectedPartner = null;
+
+        if ($selectedPartnerId) {
+            $selectedPartner = Partner::findOrFail($selectedPartnerId);
+
+            if ($statementType !== 'rations') {
+                $transactions = $this->dateRange(PartnerTransaction::with('account'), 'transaction_date', $fromDate, $toDate)
+                    ->where('partner_id', $selectedPartner->id)
+                    ->when($statementType === 'drawings', fn ($q) => $q->where('type', '!=', 'capital_injection'))
+                    ->orderBy('transaction_date')
+                    ->orderBy('id')
+                    ->get();
+            }
+
+            if ($statementType !== 'drawings') {
+                $rations = $this->dateRange(PartnerRation::with('items.product'), 'ration_date', $fromDate, $toDate)
+                    ->where('partner_id', $selectedPartner->id)
+                    ->orderBy('ration_date')
+                    ->get();
+            }
+        }
+
+        $totalInjected = (float) $transactions->where('type', 'capital_injection')->sum('amount');
+        $totalDrawn = (float) $transactions->where('type', '!=', 'capital_injection')->sum('amount');
+        $totalRations = (float) $rations->sum('total_cost');
+
+        if ($request->input('export') === 'csv' && $selectedPartner) {
+            $rows = [];
+
+            foreach ($transactions as $t) {
+                $rows[] = [
+                    'Movement',
+                    $t->voucher_no,
+                    $t->transaction_date->format('Y-m-d'),
+                    str_replace('_', ' ', ucfirst($t->type)),
+                    $t->purpose ?? '',
+                    (float) $t->amount,
+                ];
+            }
+
+            foreach ($rations as $r) {
+                $rows[] = [
+                    'Home Groceries',
+                    $r->ration_no,
+                    $r->ration_date->format('Y-m-d'),
+                    $r->items->count().' items',
+                    $r->notes ?? '',
+                    (float) $r->total_cost,
+                ];
+            }
+
+            return CsvHelper::stream(
+                "family-statement_{$selectedPartner->name}_{$fromDate}_to_{$toDate}",
+                ['Record', 'Reference', 'Date', 'Type', 'Details', 'Amount (BDT)'],
+                $rows
+            );
+        }
+
+        return view('reports.family', compact(
+            'shop', 'partners', 'selectedPartner', 'transactions', 'rations',
+            'fromDate', 'toDate', 'statementType',
+            'totalInjected', 'totalDrawn', 'totalRations'
         ));
     }
 }

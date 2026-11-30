@@ -13,7 +13,7 @@ class CheckModulePrivilege
         $user = $request->user();
 
         // If user is not logged in, let the 'auth' middleware handle redirection
-        if (!$user) {
+        if (! $user) {
             return $next($request);
         }
 
@@ -27,60 +27,55 @@ class CheckModulePrivilege
         // 2. Map URL prefixes to your Tyro Privileges (from Module1Seeder)
         // 3. Map URL prefixes to required Tyro Privileges (All 9 Modules)
         $privilegeMap = [
-            'branches'           => 'branches.manage',
-            'units'              => 'settings.manage',
-            'assets'             => 'settings.manage',
-            'equity'             => 'settings.manage',
-            'settings'           => 'settings.manage',
-            'shopsubscription'   => 'settings.managesubscription',
-            'products'           => 'products.view',
-            'sections'           => 'products.manage',
-            'categories'         => 'products.manage',
-            'brands'             => 'products.manage',
-            'purchases'          => 'purchases.manage',
-            'suppliers'          => 'purchases.manage',
-            'pos'                => 'pos.access',
-            'sales'              => 'sales.view',
-            'customers'          => 'pos.due',
-            'returns'            => 'sales.return',
-            'quotations'         => 'pos.access',
-            'expenses'           => 'expenses.manage',
+            'branches' => 'branches.manage',
+            'units' => 'settings.manage',
+            'assets' => 'settings.manage',
+            'equity' => 'settings.manage',
+            'settings' => 'settings.manage',
+            'shopsubscription' => 'settings.managesubscription',
+            'products' => 'products.view',
+            'sections' => 'products.manage',
+            'categories' => 'products.manage',
+            'brands' => 'products.manage',
+            'purchases' => 'purchases.manage',
+            'suppliers' => 'purchases.manage',
+            'pos' => 'pos.access',
+            'sales' => 'sales.view',
+            'dues' => 'pos.due',
+            'customers' => 'pos.due',
+            'returns' => 'sales.return',
+            'quotations' => 'pos.access',
+            'expenses' => 'expenses.manage',
             'expense-categories' => 'expenses.manage',
-            'incomes'            => 'expenses.manage',
-            'staff'              => 'staff.manage',
-            'departments'        => 'staff.manage',
-            'payrolls'           => 'payroll.manage',
-            'advances'           => 'payroll.manage',
-            'accounts'           => 'accounts.manage',
-            'transfers'          => 'accounts.manage',
-            'cheques'            => 'accounts.manage',
-            'loans'              => 'accounts.manage',
-            'reports'            => 'reports.view',
-            'closings'           => 'reports.view',
+            'incomes' => 'expenses.manage',
+            'staff' => 'staff.manage',
+            'departments' => 'staff.manage',
+            'payrolls' => 'payroll.manage',
+            'advances' => 'payroll.manage',
+            'accounts' => 'accounts.manage',
+            'transfers' => 'accounts.manage',
+            'cheques' => 'accounts.manage',
+            'loans' => 'accounts.manage',
+            'partners' => 'family.ledger',
+            'stock' => 'inventory.transfer',
+            'wastages' => 'inventory.wastage',
+            'reports' => 'reports.view',
+            'closings' => 'reports.view',
         ];
 
         $requiredPrivilege = null;
         foreach ($privilegeMap as $prefix => $priv) {
-            if ($path === $prefix || str_starts_with($path, $prefix . '/')) {
+            if ($path === $prefix || str_starts_with($path, $prefix.'/')) {
                 $requiredPrivilege = $priv;
                 break;
             }
         }
 
         // 3. If route requires a privilege, check if user possesses it
-        if ($requiredPrivilege) {
-            $userPrivileges = $user->roles->flatMap(function ($role) {
-                return $role->privileges ? $role->privileges->pluck('slug') : collect();
-            })->toArray();
-
-            $hasAccess = in_array($requiredPrivilege, $userPrivileges) || 
-                         (method_exists($user, 'hasPrivilege') && $user->hasPrivilege($requiredPrivilege));
-
-            if (!$hasAccess) {
-                // 🛑 Redirect to Dashboard with Tyro's exact restriction message!
-                return redirect()->route('tyro-dashboard.index')
-                    ->with('error', 'You do not have permission to access this area.');
-            }
+        if ($requiredPrivilege && ! $user->hasPrivilege($requiredPrivilege)) {
+            // 🛑 Redirect to Dashboard with Tyro's exact restriction message!
+            return redirect()->route('tyro-dashboard.index')
+                ->with('error', 'You do not have permission to access this area.');
         }
 
         return $next($request);

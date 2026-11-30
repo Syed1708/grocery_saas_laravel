@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\LedgerHelper;
 use App\Models\Branch;
 use App\Models\Category;
 use App\Models\Customer;
@@ -21,10 +22,10 @@ class PosController extends Controller
         $categories = Category::active()->get();
         $customers = Customer::active()->orderBy('name')->get();
         $products = Product::with(['unit', 'category'])->active()->orderBy('name')->get();
-        
+
         $activeBranchId = session('active_branch_id') ?? Branch::where('is_main', true)->value('id') ?? Branch::first()?->id;
         $activeBranch = Branch::find($activeBranchId);
-        
+
         $vatPercent = (float) ShopSetting::get('vat_percent', 0);
         $enableVat = (bool) ShopSetting::get('enable_vat', false);
 
@@ -38,7 +39,7 @@ class PosController extends Controller
         $customers = Customer::where('status', 'active')
             ->where(function ($q) use ($query) {
                 $q->where('name', 'like', "%{$query}%")
-                  ->orWhere('phone', 'like', "%{$query}%");
+                    ->orWhere('phone', 'like', "%{$query}%");
             })
             ->limit(10)
             ->get(['id', 'name', 'phone', 'address', 'current_due', 'credit_limit']);
@@ -50,24 +51,24 @@ class PosController extends Controller
     public function quickAddCustomer(Request $request)
     {
         $request->validate([
-            'name'         => 'required|string|max:191',
-            'phone'        => 'required|string|max:20|unique:customers,phone',
-            'address'      => 'nullable|string',
+            'name' => 'required|string|max:191',
+            'phone' => 'required|string|max:20|unique:customers,phone',
+            'address' => 'nullable|string',
             'credit_limit' => 'nullable|numeric|min:0',
         ]);
 
         $customer = Customer::create([
-            'name'         => $request->name,
-            'phone'        => $request->phone,
-            'address'      => $request->address,
+            'name' => $request->name,
+            'phone' => $request->phone,
+            'address' => $request->address,
             'credit_limit' => $request->credit_limit ?? 10000.00,
-            'opening_due'  => 0.00,
-            'current_due'  => 0.00,
-            'status'       => 'active',
+            'opening_due' => 0.00,
+            'current_due' => 0.00,
+            'status' => 'active',
         ]);
 
         return response()->json([
-            'success'  => true,
+            'success' => true,
             'customer' => $customer,
         ]);
     }
@@ -76,9 +77,9 @@ class PosController extends Controller
     public function checkout(Request $request)
     {
         $request->validate([
-            'items'              => 'required|array|min:1',
+            'items' => 'required|array|min:1',
             'items.*.product_id' => 'required|exists:products,id',
-            'items.*.quantity'   => 'required|numeric|gt:0',
+            'items.*.quantity' => 'required|numeric|gt:0',
             'items.*.unit_price' => 'required|numeric|min:0',
         ]);
 
@@ -94,7 +95,7 @@ class PosController extends Controller
 
             $discount = (float) $request->input('discount', 0);
             $vatPercent = (float) $request->input('vat_percent', 0);
-            
+
             $baseAmount = max(0, $subtotal - $discount);
             $vatAmount = ($baseAmount * $vatPercent) / 100;
             $grandTotal = $baseAmount + $vatAmount;
@@ -125,9 +126,9 @@ class PosController extends Controller
             // Determine Payment Method label
             $method = 'cash';
             $paidMethods = array_filter([
-                'cash'  => $cashPaid > 0,
+                'cash' => $cashPaid > 0,
                 'bkash' => $bkashPaid > 0,
-                'bank'  => $bankPaid > 0,
+                'bank' => $bankPaid > 0,
             ]);
             if (count($paidMethods) > 1) {
                 $method = 'mixed';
@@ -139,7 +140,7 @@ class PosController extends Controller
 
             // Credit Limit Check
             if ($currentInvoiceDue > 0) {
-                if (!$customerId) {
+                if (! $customerId) {
                     throw new \Exception('বাকি বিক্রয়ের ক্ষেত্রে কাস্টমার নির্বাচন করা বাধ্যতামূলক!');
                 }
                 if (($customer->current_due + $currentInvoiceDue) > $customer->credit_limit) {
@@ -148,26 +149,26 @@ class PosController extends Controller
             }
 
             // 1. Create Sale Record
-            $invoiceNo = 'INV-' . date('ymd') . '-' . rand(1000, 9999);
+            $invoiceNo = 'INV-'.date('ymd').'-'.rand(1000, 9999);
             $sale = Sale::create([
-                'branch_id'      => $activeBranchId,
-                'customer_id'    => $customerId,
-                'user_id'        => $cashierId,
-                'invoice_no'     => $invoiceNo,
-                'sale_date'      => now()->toDateString(),
-                'subtotal'       => $subtotal,
-                'discount'       => $discount,
-                'vat_percent'    => $vatPercent,
-                'vat_amount'     => $vatAmount,
-                'grand_total'    => $grandTotal,
-                'paid_amount'    => min($totalPaid, $grandTotal),
-                'due_amount'     => $currentInvoiceDue,
-                'change_amount'  => $change,
+                'branch_id' => $activeBranchId,
+                'customer_id' => $customerId,
+                'user_id' => $cashierId,
+                'invoice_no' => $invoiceNo,
+                'sale_date' => now()->toDateString(),
+                'subtotal' => $subtotal,
+                'discount' => $discount,
+                'vat_percent' => $vatPercent,
+                'vat_amount' => $vatAmount,
+                'grand_total' => $grandTotal,
+                'paid_amount' => min($totalPaid, $grandTotal),
+                'due_amount' => $currentInvoiceDue,
+                'change_amount' => $change,
                 'payment_method' => $method,
                 'payment_status' => $paymentStatus,
-                'offline_uuid'   => $request->input('offline_uuid', Str::uuid()),
-                'is_synced'      => true,
-                'notes'          => "Split: Cash ৳{$cashPaid}, bKash ৳{$bkashPaid}, Bank ৳{$bankPaid}",
+                'offline_uuid' => $request->input('offline_uuid', Str::uuid()),
+                'is_synced' => true,
+                'notes' => "Split: Cash ৳{$cashPaid}, bKash ৳{$bkashPaid}, Bank ৳{$bankPaid}",
             ]);
 
             // 2. Deduct Branch Stock & Record Item Profit Snapshot
@@ -175,14 +176,14 @@ class PosController extends Controller
                 $product = Product::findOrFail($itemData['product_id']);
 
                 SaleItem::create([
-                    'sale_id'       => $sale->id,
-                    'product_id'    => $product->id,
-                    'unit_id'       => $product->unit_id,
-                    'quantity'      => $itemData['quantity'],
-                    'unit_price'    => $itemData['unit_price'],
+                    'sale_id' => $sale->id,
+                    'product_id' => $product->id,
+                    'unit_id' => $product->unit_id,
+                    'quantity' => $itemData['quantity'],
+                    'unit_price' => $itemData['unit_price'],
                     'purchase_cost' => $product->purchase_price,
-                    'discount'      => $itemData['discount'] ?? 0.00,
-                    'line_total'    => ($itemData['quantity'] * $itemData['unit_price']),
+                    'discount' => $itemData['discount'] ?? 0.00,
+                    'line_total' => ($itemData['quantity'] * $itemData['unit_price']),
                 ]);
 
                 // Decrement stock in active branch
@@ -201,16 +202,47 @@ class PosController extends Controller
                 }
             }
 
+            // 4. Post each paid portion into its account (cash / bKash / bank split)
+            $paidPortions = [
+                'cash' => min($cashPaid, $grandTotal > 0 ? $cashPaid : 0),
+                'bkash' => $bkashPaid,
+                'bank' => $bankPaid,
+            ];
+
+            $remaining = $grandTotal;
+            foreach ($paidPortions as $portionMethod => $portionAmount) {
+                if ($portionAmount <= 0) {
+                    continue;
+                }
+                // Never post more than the invoice is actually worth.
+                $postAmount = min((float) $portionAmount, $remaining);
+                if ($postAmount <= 0) {
+                    break;
+                }
+
+                LedgerHelper::postIn(
+                    $portionMethod,
+                    $postAmount,
+                    'sale',
+                    'Sale',
+                    $sale->id,
+                    $invoiceNo,
+                    "POS বিক্রয় ({$portionMethod})"
+                );
+
+                $remaining -= $postAmount;
+            }
+
             return $sale;
         });
 
         return response()->json([
-            'success'     => true,
-            'message'     => 'বিক্রয় সফল হয়েছে!',
-            'sale_id'     => $sale->id,
-            'invoice_no'  => $sale->invoice_no,
+            'success' => true,
+            'message' => 'বিক্রয় সফল হয়েছে!',
+            'sale_id' => $sale->id,
+            'invoice_no' => $sale->invoice_no,
             'grand_total' => $sale->grand_total,
-            'change'      => $sale->change_amount,
+            'change' => $sale->change_amount,
             'receipt_url' => route('sales.show', ['sale' => $sale->id]),
         ]);
     }

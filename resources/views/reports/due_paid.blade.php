@@ -17,7 +17,10 @@
             <h1 class="page-title">Supplier Due Paid Report (মহাজন বাকি পরিশোধ রিপোর্ট)</h1>
             <p class="page-description">Record of all payments and debits settled against supplier chalans.</p>
         </div>
-        <button onclick="window.print()" class="btn btn-primary">🖨️ Print Report</button>
+        <div style="display: flex; gap: 0.5rem;">
+            <a href="{{ request()->fullUrlWithQuery(['export' => 'csv']) }}" class="btn btn-secondary">⬇ CSV</a>
+            <button onclick="window.print()" class="btn btn-primary">🖨️ Print Report</button>
+        </div>
     </div>
 </div>
 

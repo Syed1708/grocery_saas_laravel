@@ -15,14 +15,14 @@ class SetActiveBranch
 
         if ($user) {
             // If Cashier/Staff: Force session to their assigned branch
-            if (!$user->isSuperAdmin() && !$user->hasRole('owner') && $user->branch_id) {
+            if (! $user->isAdmin() && $user->branch_id) {
                 session(['active_branch_id' => $user->branch_id]);
             }
 
             // If session has no branch, default to Main Branch
-            if (!session()->has('active_branch_id')) {
-                $defaultBranchId = $user->branch_id 
-                    ?? Branch::where('is_main', true)->value('id') 
+            if (! session()->has('active_branch_id')) {
+                $defaultBranchId = $user->branch_id
+                    ?? Branch::where('is_main', true)->value('id')
                     ?? Branch::first()?->id;
 
                 if ($defaultBranchId) {

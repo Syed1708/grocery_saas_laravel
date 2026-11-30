@@ -17,7 +17,10 @@
             <h1 class="page-title">Purchase Report (ক্রয় চালান রিপোর্ট)</h1>
             <p class="page-description">Procurement logs, grand totals, and supplier outstanding liabilities.</p>
         </div>
-        <button onclick="window.print()" class="btn btn-primary">🖨️ Print Purchases</button>
+        <div style="display: flex; gap: 0.5rem;">
+            <a href="{{ request()->fullUrlWithQuery(['export' => 'csv']) }}" class="btn btn-secondary">⬇ CSV</a>
+            <button onclick="window.print()" class="btn btn-primary">🖨️ Print Purchases</button>
+        </div>
     </div>
 </div>
 

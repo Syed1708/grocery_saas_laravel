@@ -18,7 +18,10 @@
             <p class="page-description">Search or select customer to inspect sales invoices, due collections, and balance history.</p>
         </div>
         @if($selectedCustomer)
-            <button onclick="window.print()" class="btn btn-primary">🖨️ Print Customer Ledger</button>
+            <div style="display: flex; gap: 0.5rem;">
+                <a href="{{ request()->fullUrlWithQuery(['export' => 'csv']) }}" class="btn btn-secondary">⬇ CSV</a>
+                <button onclick="window.print()" class="btn btn-primary">🖨️ Print Customer Ledger</button>
+            </div>
         @endif
     </div>
 </div>

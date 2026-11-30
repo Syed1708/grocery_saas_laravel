@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\LedgerHelper;
+use App\Helpers\PaymentMethods;
 use App\Models\Customer;
 use App\Models\Product;
 use App\Models\ProductStock;
@@ -21,7 +23,7 @@ class SaleController extends Controller
             $s = $request->search;
             $query->where(function ($q) use ($s) {
                 $q->where('invoice_no', 'like', "%{$s}%")
-                  ->orWhereHas('customer', fn($cq) => $cq->where('name', 'like', "%{$s}%")->orWhere('phone', 'like', "%{$s}%"));
+                    ->orWhereHas('customer', fn ($cq) => $cq->where('name', 'like', "%{$s}%")->orWhere('phone', 'like', "%{$s}%"));
             });
         }
 
@@ -43,6 +45,7 @@ class SaleController extends Controller
     public function show(Sale $sale)
     {
         $sale->load(['customer', 'cashier', 'items.product.unit', 'branch']);
+
         return view('sales.show', compact('sale'));
     }
 
@@ -50,7 +53,7 @@ class SaleController extends Controller
 
     public function edit(Sale $sale)
     {
-        if (!auth()->user()->isAdmin() && !auth()->user()->isManager()) {
+        if (! auth()->user()->isAdmin() && ! auth()->user()->isManager()) {
             abort(403, 'বিক্রয় ইনভয়েস সংশোধন করার অনুমতি শুধুমাত্র অ্যাডমিন ও ম্যানেজারের রয়েছে।');
         }
 
@@ -62,10 +65,10 @@ class SaleController extends Controller
         $saleItems = $sale->items->map(function ($it) {
             return [
                 'product_id' => $it->product_id,
-                'name'       => $it->product?->name ?? 'Product',
-                'unit'       => $it->unit?->short_code ?? 'pc',
-                'price'      => (float) $it->unit_price,
-                'quantity'   => (float) $it->quantity,
+                'name' => $it->product?->name ?? 'Product',
+                'unit' => $it->unit?->short_code ?? 'pc',
+                'price' => (float) $it->unit_price,
+                'quantity' => (float) $it->quantity,
             ];
         });
 
@@ -76,21 +79,21 @@ class SaleController extends Controller
     public function update(Request $request, Sale $sale)
     {
         $request->validate([
-            'customer_id'        => 'nullable|exists:customers,id',
-            'sale_date'          => 'required|date',
-            'paid_amount'        => 'required|numeric|min:0',
-            'discount'           => 'nullable|numeric|min:0',
-            'vat_percent'        => 'nullable|numeric|min:0|max:100',
-            'payment_method'     => 'required|string|in:cash,card,bkash,nagad,rocket,bank,mixed,due',
-            'items'              => 'required|array|min:1',
+            'customer_id' => 'nullable|exists:customers,id',
+            'sale_date' => 'required|date',
+            'paid_amount' => 'required|numeric|min:0',
+            'discount' => 'nullable|numeric|min:0',
+            'vat_percent' => 'nullable|numeric|min:0|max:100',
+            'payment_method' => 'required|string|'.PaymentMethods::rule().',due,mixed',
+            'items' => 'required|array|min:1',
             'items.*.product_id' => 'required|exists:products,id',
-            'items.*.quantity'   => 'required|numeric|gt:0',
+            'items.*.quantity' => 'required|numeric|gt:0',
             'items.*.unit_price' => 'required|numeric|min:0',
         ]);
 
         DB::transaction(function () use ($request, $sale) {
-            
-            // 🔄 STEP 1: REVERSE OLD EFFECTS (Stock & Customer Due)
+
+            // 🔄 STEP 1: REVERSE OLD EFFECTS (Stock, Customer Due & Account Ledger)
             foreach ($sale->items as $oldItem) {
                 ProductStock::where('product_id', $oldItem->product_id)
                     ->where('branch_id', $sale->branch_id)
@@ -101,6 +104,9 @@ class SaleController extends Controller
             if ($sale->customer_id && $sale->due_amount > 0) {
                 Customer::where('id', $sale->customer_id)->decrement('current_due', $sale->due_amount);
             }
+
+            // Reverse the money that this invoice previously moved into accounts
+            LedgerHelper::reverse('Sale', $sale->id);
 
             // 🧮 STEP 2: CALCULATE NEW TOTALS
             $subtotal = 0;
@@ -125,19 +131,19 @@ class SaleController extends Controller
 
             // 📝 STEP 3: UPDATE SALE RECORD
             $sale->update([
-                'customer_id'    => $request->customer_id,
-                'sale_date'      => $request->sale_date,
-                'subtotal'       => $subtotal,
-                'discount'       => $discount,
-                'vat_percent'    => $vatPercent,
-                'vat_amount'     => $vatAmount,
-                'grand_total'    => $grandTotal,
-                'paid_amount'    => min($paid, $grandTotal),
-                'due_amount'     => $newDue,
-                'change_amount'  => $change,
+                'customer_id' => $request->customer_id,
+                'sale_date' => $request->sale_date,
+                'subtotal' => $subtotal,
+                'discount' => $discount,
+                'vat_percent' => $vatPercent,
+                'vat_amount' => $vatAmount,
+                'grand_total' => $grandTotal,
+                'paid_amount' => min($paid, $grandTotal),
+                'due_amount' => $newDue,
+                'change_amount' => $change,
                 'payment_method' => $request->payment_method,
                 'payment_status' => $paymentStatus,
-                'notes'          => $request->notes ?? "Edited on " . now()->format('d M, Y h:i A'),
+                'notes' => $request->notes ?? 'Edited on '.now()->format('d M, Y h:i A'),
             ]);
 
             // 📦 STEP 4: RE-CREATE ITEMS & DEDUCT NEW STOCK
@@ -147,14 +153,14 @@ class SaleController extends Controller
                 $product = Product::findOrFail($itemData['product_id']);
 
                 SaleItem::create([
-                    'sale_id'       => $sale->id,
-                    'product_id'    => $product->id,
-                    'unit_id'       => $product->unit_id,
-                    'quantity'      => $itemData['quantity'],
-                    'unit_price'    => $itemData['unit_price'],
+                    'sale_id' => $sale->id,
+                    'product_id' => $product->id,
+                    'unit_id' => $product->unit_id,
+                    'quantity' => $itemData['quantity'],
+                    'unit_price' => $itemData['unit_price'],
                     'purchase_cost' => $product->purchase_price,
-                    'discount'      => $itemData['discount'] ?? 0.00,
-                    'line_total'    => ($itemData['quantity'] * $itemData['unit_price']),
+                    'discount' => $itemData['discount'] ?? 0.00,
+                    'line_total' => ($itemData['quantity'] * $itemData['unit_price']),
                 ]);
 
                 // Deduct newly specified stock from branch
@@ -169,6 +175,17 @@ class SaleController extends Controller
             if ($request->customer_id && $newDue > 0) {
                 Customer::where('id', $request->customer_id)->increment('current_due', $newDue);
             }
+
+            // 💰 STEP 6: POST THE NEW PAYMENT INTO THE MATCHING ACCOUNT
+            LedgerHelper::postIn(
+                $request->payment_method,
+                min($paid, $grandTotal),
+                'sale',
+                'Sale',
+                $sale->id,
+                $sale->invoice_no,
+                'বিক্রয় সংশোধন'
+            );
         });
 
         return redirect()->route('sales.show', $sale)
@@ -178,7 +195,7 @@ class SaleController extends Controller
     // 🗑️ 3. Void / Cancel Sale Invoice
     public function destroy(Sale $sale)
     {
-        if (!Auth::user()->isAdmin()) {
+        if (! Auth::user()->isAdmin()) {
             abort(403, 'বিক্রয় চালান বাতিল করার অনুমতি শুধুমাত্র অ্যাডমিনের রয়েছে।');
         }
 
@@ -194,6 +211,9 @@ class SaleController extends Controller
             if ($sale->customer_id && $sale->due_amount > 0) {
                 Customer::where('id', $sale->customer_id)->decrement('current_due', $sale->due_amount);
             }
+
+            // Take the money back out of the account this invoice credited
+            LedgerHelper::reverse('Sale', $sale->id);
 
             $sale->items()->delete();
             $sale->delete();

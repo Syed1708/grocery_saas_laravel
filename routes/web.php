@@ -16,11 +16,14 @@ use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\LoanController;
 use App\Http\Controllers\OtherIncomeController;
 use App\Http\Controllers\OwnerTransactionController;
+use App\Http\Controllers\PartnerLedgerController;
 use App\Http\Controllers\PayrollController;
 use App\Http\Controllers\PosController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProductSectionController;
 use App\Http\Controllers\PurchaseController;
+use App\Http\Controllers\PurchaseOrderController;
+use App\Http\Controllers\PurchaseReturnController;
 use App\Http\Controllers\QuotationController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SalaryAdvanceController;
@@ -28,6 +31,8 @@ use App\Http\Controllers\SaleController;
 use App\Http\Controllers\SaleReturnController;
 use App\Http\Controllers\ShopSettingController;
 use App\Http\Controllers\StaffProfileController;
+use App\Http\Controllers\StockTransferController;
+use App\Http\Controllers\StockWastageController;
 use App\Http\Controllers\SubscriptionController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\SupplierPaymentController;
@@ -36,26 +41,6 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
     return view('welcome');
-});
-
-
-
-Route::middleware(['auth'])->group(function () {
-    // POS & Sales
-    Route::get('/sales', fn() => 'Sales List (Coming in Module 5)')->name('sales.index');
-    Route::get('/dues', fn() => 'Customer Dues (Coming in Module 5)')->name('dues.index');
-
-    // Products
-    Route::get('/products', fn() => 'Product List (Coming in Module 3)')->name('products.index');
-
-    // Purchases & Suppliers
-    Route::get('/suppliers', fn() => 'Suppliers (Coming in Module 4)')->name('suppliers.index');
-    Route::get('/purchases/create', fn() => 'New Purchase (Coming in Module 4)')->name('purchases.create');
-
-    // Expenses & Accounts
-    Route::get('/expenses', fn() => 'Daily Expenses (Coming in Module 6)')->name('expenses.index');
-    Route::get('/accounts', fn() => 'Bank & Accounts (Coming in Module 8)')->name('accounts.index');
-    Route::get('/reports/profit-loss', fn() => 'Profit Loss (Coming in Module 9)')->name('reports.profit-loss');
 });
 
 Route::middleware(['auth'])->group(function () {
@@ -76,7 +61,6 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/subscription/renew', [SubscriptionController::class, 'manualRenew'])->name('subscription.renew');
 });
 
-
 Route::middleware(['auth'])->group(function () {
     // Measurement Units CRUD
     Route::resource('units', UnitController::class);
@@ -96,7 +80,6 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/settings/shop', [ShopSettingController::class, 'update'])->name('settings.shop.update');
 });
 
-
 Route::middleware(['auth'])->group(function () {
     // Module 3: Products & Catalog
     Route::resource('sections', ProductSectionController::class);
@@ -106,22 +89,34 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/products/{product}/barcodes', [ProductController::class, 'printBarcodes'])->name('products.barcodes');
 });
 
-
 Route::middleware(['auth'])->group(function () {
     // Module 4: Suppliers & Purchases
     Route::resource('suppliers', SupplierController::class);
     Route::get('/suppliers/{supplier}/payment', [SupplierPaymentController::class, 'create'])->name('suppliers.payment.create');
     Route::post('/suppliers/{supplier}/payment', [SupplierPaymentController::class, 'store'])->name('suppliers.payment.store');
 
-    
     Route::get('/purchases/{purchase}/view', [PurchaseController::class, 'show'])->name('purchases.view');
-
 
     Route::get('/purchases/api/search-suppliers', [PurchaseController::class, 'searchSuppliers'])->name('purchases.api.suppliers');
     Route::get('/purchases/api/search-products', [PurchaseController::class, 'searchProducts'])->name('purchases.api.products');
 
+    // Purchase Orders (reorder sheet) — must precede /purchases/{purchase}
+    Route::get('/purchases/orders', [PurchaseOrderController::class, 'index'])->name('purchases.orders.index');
+    Route::get('/purchases/orders/create', [PurchaseOrderController::class, 'create'])->name('purchases.orders.create');
+    Route::post('/purchases/orders', [PurchaseOrderController::class, 'store'])->name('purchases.orders.store');
+    Route::get('/purchases/orders/{order}', [PurchaseOrderController::class, 'show'])->name('purchases.orders.show');
+    Route::patch('/purchases/orders/{order}/status', [PurchaseOrderController::class, 'updateStatus'])->name('purchases.orders.status');
+    Route::delete('/purchases/orders/{order}', [PurchaseOrderController::class, 'destroy'])->name('purchases.orders.destroy');
+
+    // Purchase Returns (stock back to supplier)
+    Route::get('/purchases/returns', [PurchaseReturnController::class, 'index'])->name('purchases.returns.index');
+    Route::get('/purchases/returns/create', [PurchaseReturnController::class, 'create'])->name('purchases.returns.create');
+    Route::post('/purchases/returns', [PurchaseReturnController::class, 'store'])->name('purchases.returns.store');
+    Route::get('/purchases/returns/{return}', [PurchaseReturnController::class, 'show'])->name('purchases.returns.show');
+    Route::delete('/purchases/returns/{return}', [PurchaseReturnController::class, 'destroy'])->name('purchases.returns.destroy');
+
     Route::resource('purchases', PurchaseController::class);
-    
+
 });
 
 Route::middleware(['auth'])->group(function () {
@@ -143,9 +138,8 @@ Route::middleware(['auth'])->group(function () {
     // Quotations
     Route::resource('quotations', QuotationController::class);
 
-
     Route::get('/pos/api/search-customers', [PosController::class, 'searchCustomers'])->name('pos.api.customers');
-    
+
     Route::post('/pos/api/quick-customer', [PosController::class, 'quickAddCustomer'])->name('pos.api.quick-customer');
     Route::post('/quotations/{quotation}/convert', [QuotationController::class, 'convertToSale'])->name('quotations.convert');
 });
@@ -156,7 +150,6 @@ Route::middleware(['auth'])->group(function () {
     Route::resource('expenses', ExpenseController::class);
     Route::resource('incomes', OtherIncomeController::class);
 });
-
 
 Route::middleware(['auth'])->group(function () {
     // Module 7: Staff & Payroll
@@ -172,21 +165,63 @@ Route::middleware(['auth'])->group(function () {
 Route::middleware(['auth'])->group(function () {
     // Accounts Master & Statements
     Route::resource('accounts', AccountController::class);
-    
+
     // Internal Fund Transfer
     Route::get('transfers/create', [AccountTransferController::class, 'create'])->name('transfers.create');
     Route::post('transfers', [AccountTransferController::class, 'store'])->name('transfers.store');
-    
+
     // Cheques Management
     Route::get('cheques', [BankChequeController::class, 'index'])->name('cheques.index');
     Route::get('cheques/create', [BankChequeController::class, 'create'])->name('cheques.create');
     Route::post('cheques', [BankChequeController::class, 'store'])->name('cheques.store');
     Route::patch('cheques/{cheque}/status', [BankChequeController::class, 'updateStatus'])->name('cheques.status');
     Route::delete('cheques/{cheque}', [BankChequeController::class, 'destroy'])->name('cheques.destroy');
-    
+
     // Loans & Hawlat
     Route::resource('loans', LoanController::class);
     Route::post('loans/{loan}/installments', [LoanController::class, 'addInstallment'])->name('loans.installments');
+});
+
+// ==========================================
+// MODULE 11: INVENTORY MOVEMENT (TRANSFERS & WASTAGE)
+// ==========================================
+Route::middleware(['auth'])->group(function () {
+    // Stock Wastage
+    Route::get('/wastages', [StockWastageController::class, 'index'])->name('wastages.index');
+    Route::get('/wastages/create', [StockWastageController::class, 'create'])->name('wastages.create');
+    Route::post('/wastages', [StockWastageController::class, 'store'])->name('wastages.store');
+    Route::get('/wastages/{wastage}', [StockWastageController::class, 'show'])->name('wastages.show');
+    Route::delete('/wastages/{wastage}', [StockWastageController::class, 'destroy'])->name('wastages.destroy');
+
+    // Inter-branch Stock Transfers
+    Route::get('/transfers', [StockTransferController::class, 'index'])->name('transfers.index');
+    Route::get('/transfers/create', [StockTransferController::class, 'create'])->name('transfers.create');
+    Route::post('/transfers', [StockTransferController::class, 'store'])->name('transfers.store');
+    Route::get('/transfers/{transfer}', [StockTransferController::class, 'show'])->name('transfers.show');
+    Route::post('/transfers/{transfer}/receive', [StockTransferController::class, 'receive'])->name('transfers.receive');
+    Route::post('/transfers/{transfer}/cancel', [StockTransferController::class, 'cancel'])->name('transfers.cancel');
+});
+
+// ==========================================
+// MODULE 10: FAMILY / PARTNER EQUITY LEDGER
+// ==========================================
+Route::middleware(['auth'])->group(function () {
+    // Literal segments MUST be registered before the wildcard {partner} route,
+    // otherwise /partners/create and /partners/transactions/{id} are swallowed.
+    Route::get('/partners', [PartnerLedgerController::class, 'index'])->name('partners.index');
+    Route::get('/partners/create', [PartnerLedgerController::class, 'create'])->name('partners.create');
+    Route::post('/partners', [PartnerLedgerController::class, 'store'])->name('partners.store');
+
+    Route::delete('/partners/transactions/{transaction}', [PartnerLedgerController::class, 'destroyTransaction'])->name('partners.transactions.destroy');
+    Route::delete('/partners/rations/{ration}', [PartnerLedgerController::class, 'destroyRation'])->name('partners.rations.destroy');
+
+    Route::get('/partners/{partner}', [PartnerLedgerController::class, 'show'])->name('partners.show');
+    Route::get('/partners/{partner}/edit', [PartnerLedgerController::class, 'edit'])->name('partners.edit');
+    Route::put('/partners/{partner}', [PartnerLedgerController::class, 'update'])->name('partners.update');
+    Route::delete('/partners/{partner}', [PartnerLedgerController::class, 'destroy'])->name('partners.destroy');
+
+    Route::post('/partners/{partner}/transactions', [PartnerLedgerController::class, 'storeTransaction'])->name('partners.transactions.store');
+    Route::post('/partners/{partner}/rations', [PartnerLedgerController::class, 'storeRation'])->name('partners.rations.store');
 });
 
 // ==========================================
@@ -203,6 +238,8 @@ Route::middleware(['auth'])->prefix('reports')->name('reports.')->group(function
     Route::get('customer-ledger', [ReportController::class, 'customerLedgerReport'])->name('customer-ledger');
 
     Route::get('daily-product-profit', [ReportController::class, 'dailyProductProfitReport'])->name('daily-product-profit');
+    Route::get('profit-loss', [ReportController::class, 'profitLossReport'])->name('profit-loss');
+    Route::get('family', [ReportController::class, 'familyReport'])->name('family');
 });
 
 // Day-End Z-Report Closings

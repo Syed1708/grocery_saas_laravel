@@ -10,6 +10,7 @@ class BranchController extends Controller
     public function index()
     {
         $branches = Branch::withCount('users')->latest()->paginate(10);
+
         return view('branches.index', compact('branches'));
     }
 
@@ -21,16 +22,16 @@ class BranchController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'name'    => 'required|string|max:191',
-            'code'    => 'required|string|max:20|unique:branches,code',
-            'phone'   => 'nullable|string|max:20',
-            'email'   => 'nullable|email|max:100',
+            'name' => 'required|string|max:191',
+            'code' => 'required|string|max:20|unique:branches,code',
+            'phone' => 'nullable|string|max:20',
+            'email' => 'nullable|email|max:100',
             'address' => 'nullable|string',
             'is_main' => 'boolean',
-            'status'  => 'required|in:active,inactive',
+            'status' => 'required|in:active,inactive',
         ]);
 
-        if (!empty($validated['is_main']) && $validated['is_main']) {
+        if (! empty($validated['is_main']) && $validated['is_main']) {
             Branch::where('is_main', true)->update(['is_main' => false]);
         }
 
@@ -47,16 +48,16 @@ class BranchController extends Controller
     public function update(Request $request, Branch $branch)
     {
         $validated = $request->validate([
-            'name'    => 'required|string|max:191',
-            'code'    => 'required|string|max:20|unique:branches,code,' . $branch->id,
-            'phone'   => 'nullable|string|max:20',
-            'email'   => 'nullable|email|max:100',
+            'name' => 'required|string|max:191',
+            'code' => 'required|string|max:20|unique:branches,code,'.$branch->id,
+            'phone' => 'nullable|string|max:20',
+            'email' => 'nullable|email|max:100',
             'address' => 'nullable|string',
             'is_main' => 'boolean',
-            'status'  => 'required|in:active,inactive',
+            'status' => 'required|in:active,inactive',
         ]);
 
-        if (!empty($validated['is_main']) && $validated['is_main']) {
+        if (! empty($validated['is_main']) && $validated['is_main']) {
             Branch::where('id', '!=', $branch->id)->update(['is_main' => false]);
         }
 
@@ -70,7 +71,7 @@ class BranchController extends Controller
         $user = auth()->user();
 
         // 🛡️ Guard: Manager cannot delete unless they have explicit delete privilege or are admin
-        if (!$user->isAdmin() && !$user->hasPrivilege('branches.delete')) {
+        if (! $user->isAdmin() && ! $user->hasPrivilege('branches.delete')) {
             return back()->with('error', 'আপনার শাখা মুছে ফেলার (Delete) অনুমতি নেই!');
         }
         if ($branch->is_main) {
@@ -80,8 +81,6 @@ class BranchController extends Controller
         if ($branch->users()->count() > 0) {
             return back()->with('error', 'এই শাখায় কর্মরত স্টাফ রয়েছে। ডিলিট করার আগে স্টাফদের অন্য শাখায় স্থানান্তর করুন।');
         }
-
-  
 
         $branch->delete();
 
@@ -93,8 +92,8 @@ class BranchController extends Controller
     {
         $user = auth()->user();
 
-        // 🛡️ Security Check: Cashiers CANNOT switch branches!
-        if (!$user->isSuperAdmin() && !$user->hasRole('owner')) {
+        // 🛡️ Security Check: Cashiers / branch staff CANNOT switch branches!
+        if (! $user->isAdmin()) {
             abort(403, 'ক্যাশিয়ারদের শাখা পরিবর্তন করার অনুমতি নেই।');
         }
 
@@ -104,6 +103,6 @@ class BranchController extends Controller
 
         session(['active_branch_id' => $branch->id]);
 
-        return back()->with('success', 'সফলভাবে শাখায় পরিবর্তন করা হয়েছে: ' . $branch->name);
+        return back()->with('success', 'সফলভাবে শাখায় পরিবর্তন করা হয়েছে: '.$branch->name);
     }
 }

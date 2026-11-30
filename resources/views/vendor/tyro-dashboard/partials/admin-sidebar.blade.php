@@ -112,14 +112,6 @@
                     ->toArray();
             }
 
-            // 🔍 1. LOG USER & PRIVILEGES TO storage/logs/laravel.log
-            \Illuminate\Support\Facades\Log::info('--- SIDEBAR DEBUG ---', [
-                'user_email' => $user?->email,
-                'user_roles' => $userRoles,
-                'isAdmin' => $isAdmin,
-                'privileges' => $userPrivileges,
-            ]);
-
             $resourcesByGroup = [];
 
             foreach ($rawResources as $key => $resource) {
@@ -141,31 +133,12 @@
                     $canAccess = true;
                 }
 
-                // 🔍 2. LOG EACH RESOURCE EVALUATION
-                \Illuminate\Support\Facades\Log::info("Resource Check [{$key}]", [
-                    'title' => $resource['title'] ?? $key,
-                    'required_privilege' => $resource['privilege'] ?? 'none',
-                    'canAccess' => $canAccess,
-                ]);
-
                 if ($canAccess) {
                     $groupName = $resource['group'] ?? 'Resources';
                     $resourcesByGroup[$groupName][$key] = $resource;
                 }
             }
         @endphp
-
-        <!-- 🚀 BROWSER CONSOLE DEBUGGER -->
-        <script>
-            console.group("🏪 POS SaaS Sidebar Debugger");
-            console.log("Current Route Path:", "{{ request()->path() }}");
-            console.log("Logged-in User:", "{{ $user?->email ?? 'Guest' }}");
-            console.log("Is Admin:", @json($isAdmin));
-            console.log("User Roles:", @json($userRoles));
-            console.log("User Privileges:", @json($userPrivileges));
-            console.log("Generated resourcesByGroup:", @json($resourcesByGroup));
-            console.groupEnd();
-        </script>
 
         {{-- Render ONLY groups that actually have visible items for this user --}}
         @if (!empty($resourcesByGroup))

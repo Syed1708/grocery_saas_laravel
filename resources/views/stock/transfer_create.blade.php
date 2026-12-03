@@ -5,7 +5,7 @@
 @section('breadcrumb')
 <a href="{{ route($dashboardRoute::name('index')) }}">Dashboard</a>
 <span class="breadcrumb-separator">/</span>
-<a href="{{ route('transfers.index') }}">Stock Transfers</a>
+<a href="{{ route('stock-transfers.index') }}">Stock Transfers</a>
 <span class="breadcrumb-separator">/</span>
 <span>Create</span>
 @endsection
@@ -17,13 +17,13 @@
             <h1 class="page-title">Dispatch Stock to Another Branch (স্টক পাঠান)</h1>
             <p class="page-description">Stock leaves the current branch immediately and waits for receipt at the destination.</p>
         </div>
-        <a href="{{ route('transfers.index') }}" class="btn btn-secondary">← Back</a>
+        <a href="{{ route('stock-transfers.index') }}" class="btn btn-secondary">← Back</a>
     </div>
 </div>
 
 <div class="card" style="max-width: 980px; margin: 0 auto;">
     <div class="card-body">
-        <form action="{{ route('transfers.store') }}" method="POST">
+        <form action="{{ route('stock-transfers.store') }}" method="POST">
             @csrf
 
             <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
@@ -75,7 +75,7 @@
             </div>
 
             <div style="display: flex; gap: 0.75rem; justify-content: flex-end;">
-                <a href="{{ route('transfers.index') }}" class="btn btn-secondary">Cancel</a>
+                <a href="{{ route('stock-transfers.index') }}" class="btn btn-secondary">Cancel</a>
                 <button type="submit" class="btn btn-primary">Dispatch Transfer</button>
             </div>
         </form>

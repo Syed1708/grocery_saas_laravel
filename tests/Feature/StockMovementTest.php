@@ -44,12 +44,12 @@ beforeEach(function () {
 });
 
 test('dispatching a transfer removes stock from the source branch', function () {
-    $this->actingAs($this->user)->post(route('transfers.store'), [
+    $this->actingAs($this->user)->post(route('stock-transfers.store'), [
         'transfer_no' => 'TR-TEST-1',
         'dispatch_date' => now()->toDateString(),
         'to_branch_id' => $this->to->id,
         'items' => [['product_id' => $this->product->id, 'quantity' => 25]],
-    ])->assertRedirect(route('transfers.index'));
+    ])->assertRedirect(route('stock-transfers.index'));
 
     expect((float) ProductStock::where('product_id', $this->product->id)->where('branch_id', $this->from->id)->value('quantity'))
         ->toBe(75.00);
@@ -60,7 +60,7 @@ test('dispatching a transfer removes stock from the source branch', function () 
 });
 
 test('receiving a transfer moves stock to the destination and completes it', function () {
-    $this->actingAs($this->user)->post(route('transfers.store'), [
+    $this->actingAs($this->user)->post(route('stock-transfers.store'), [
         'transfer_no' => 'TR-TEST-2',
         'dispatch_date' => now()->toDateString(),
         'to_branch_id' => $this->to->id,
@@ -70,14 +70,14 @@ test('receiving a transfer moves stock to the destination and completes it', fun
     $transfer = StockTransfer::where('transfer_no', 'TR-TEST-2')->firstOrFail();
     $item = $transfer->items()->first();
 
-    $this->actingAs($this->user)->post(route('transfers.receive', $transfer), [
+    $this->actingAs($this->user)->post(route('stock-transfers.receive', $transfer), [
         'receive_date' => now()->toDateString(),
         'items' => [[
             'id' => $item->id,
             'quantity_received' => 23,
             'transit_damage' => 2,
         ]],
-    ])->assertRedirect(route('transfers.show', $transfer));
+    ])->assertRedirect(route('stock-transfers.show', $transfer));
 
     expect($transfer->fresh()->status)->toBe('completed')
         ->and((float) ProductStock::where('product_id', $this->product->id)->where('branch_id', $this->to->id)->value('quantity'))
@@ -92,7 +92,7 @@ test('receiving a transfer moves stock to the destination and completes it', fun
 });
 
 test('receipt is rejected when received plus damaged does not equal sent', function () {
-    $this->actingAs($this->user)->post(route('transfers.store'), [
+    $this->actingAs($this->user)->post(route('stock-transfers.store'), [
         'transfer_no' => 'TR-TEST-3',
         'dispatch_date' => now()->toDateString(),
         'to_branch_id' => $this->to->id,
@@ -103,7 +103,7 @@ test('receipt is rejected when received plus damaged does not equal sent', funct
     $item = $transfer->items()->first();
 
     // 5 received + 0 damaged != 10 sent
-    $this->actingAs($this->user)->post(route('transfers.receive', $transfer), [
+    $this->actingAs($this->user)->post(route('stock-transfers.receive', $transfer), [
         'receive_date' => now()->toDateString(),
         'items' => [[
             'id' => $item->id,
@@ -116,7 +116,7 @@ test('receipt is rejected when received plus damaged does not equal sent', funct
 });
 
 test('cancelling a dispatched transfer returns stock to the source', function () {
-    $this->actingAs($this->user)->post(route('transfers.store'), [
+    $this->actingAs($this->user)->post(route('stock-transfers.store'), [
         'transfer_no' => 'TR-TEST-4',
         'dispatch_date' => now()->toDateString(),
         'to_branch_id' => $this->to->id,
@@ -127,7 +127,7 @@ test('cancelling a dispatched transfer returns stock to the source', function ()
 
     expect((float) ProductStock::where('product_id', $this->product->id)->where('branch_id', $this->from->id)->value('quantity'))->toBe(60.00);
 
-    $this->actingAs($this->user)->post(route('transfers.cancel', $transfer));
+    $this->actingAs($this->user)->post(route('stock-transfers.cancel', $transfer));
 
     expect($transfer->fresh()->status)->toBe('cancelled')
         ->and((float) ProductStock::where('product_id', $this->product->id)->where('branch_id', $this->from->id)->value('quantity'))
@@ -166,8 +166,8 @@ test('wastage is refused when stock is insufficient', function () {
 });
 
 test('inventory pages render', function () {
-    $this->actingAs($this->user)->get(route('transfers.index'))->assertOk();
-    $this->actingAs($this->user)->get(route('transfers.create'))->assertOk();
+    $this->actingAs($this->user)->get(route('stock-transfers.index'))->assertOk();
+    $this->actingAs($this->user)->get(route('stock-transfers.create'))->assertOk();
     $this->actingAs($this->user)->get(route('wastages.index'))->assertOk();
     $this->actingAs($this->user)->get(route('wastages.create'))->assertOk();
 });

@@ -193,13 +193,14 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/wastages/{wastage}', [StockWastageController::class, 'show'])->name('wastages.show');
     Route::delete('/wastages/{wastage}', [StockWastageController::class, 'destroy'])->name('wastages.destroy');
 
-    // Inter-branch Stock Transfers
-    Route::get('/transfers', [StockTransferController::class, 'index'])->name('transfers.index');
-    Route::get('/transfers/create', [StockTransferController::class, 'create'])->name('transfers.create');
-    Route::post('/transfers', [StockTransferController::class, 'store'])->name('transfers.store');
-    Route::get('/transfers/{transfer}', [StockTransferController::class, 'show'])->name('transfers.show');
-    Route::post('/transfers/{transfer}/receive', [StockTransferController::class, 'receive'])->name('transfers.receive');
-    Route::post('/transfers/{transfer}/cancel', [StockTransferController::class, 'cancel'])->name('transfers.cancel');
+    // Inter-branch Stock Transfers (separate path so it never shadows
+    // the accounting "Fund Transfer" routes named transfers.*)
+    Route::get('/stock-transfers', [StockTransferController::class, 'index'])->name('stock-transfers.index');
+    Route::get('/stock-transfers/create', [StockTransferController::class, 'create'])->name('stock-transfers.create');
+    Route::post('/stock-transfers', [StockTransferController::class, 'store'])->name('stock-transfers.store');
+    Route::get('/stock-transfers/{transfer}', [StockTransferController::class, 'show'])->name('stock-transfers.show');
+    Route::post('/stock-transfers/{transfer}/receive', [StockTransferController::class, 'receive'])->name('stock-transfers.receive');
+    Route::post('/stock-transfers/{transfer}/cancel', [StockTransferController::class, 'cancel'])->name('stock-transfers.cancel');
 });
 
 // ==========================================

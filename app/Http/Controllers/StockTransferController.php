@@ -136,7 +136,7 @@ class StockTransferController extends Controller
             }
         });
 
-        return redirect()->route('transfers.index')->with('success', 'স্টক ট্রান্সফার সফলভাবে ডিসপ্যাচ করা হয়েছে!');
+        return redirect()->route('stock-transfers.index')->with('success', 'স্টক ট্রান্সফার সফলভাবে ডিসপ্যাচ করা হয়েছে!');
     }
 
     public function show(StockTransfer $transfer)
@@ -206,7 +206,7 @@ class StockTransferController extends Controller
             ]);
         });
 
-        return redirect()->route('transfers.show', $transfer)
+        return redirect()->route('stock-transfers.show', $transfer)
             ->with('success', 'ট্রান্সফার সফলভাবে গ্রহণ ও মিলানো হয়েছে!');
     }
 
@@ -230,7 +230,7 @@ class StockTransferController extends Controller
             $transfer->update(['status' => 'cancelled']);
         });
 
-        return redirect()->route('transfers.index')->with('success', 'ট্রান্সফার বাতিল ও স্টক ফেরত দেওয়া হয়েছে!');
+        return redirect()->route('stock-transfers.index')->with('success', 'ট্রান্সফার বাতিল ও স্টক ফেরত দেওয়া হয়েছে!');
     }
 
     /**

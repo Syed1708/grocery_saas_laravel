@@ -5,7 +5,7 @@
 @section('breadcrumb')
 <a href="{{ route($dashboardRoute::name('index')) }}">Dashboard</a>
 <span class="breadcrumb-separator">/</span>
-<a href="{{ route('transfers.index') }}">Stock Transfers</a>
+<a href="{{ route('stock-transfers.index') }}">Stock Transfers</a>
 <span class="breadcrumb-separator">/</span>
 <span>{{ $transfer->transfer_no }}</span>
 @endsection
@@ -21,7 +21,7 @@
         </div>
         <div style="display: flex; gap: 0.5rem;">
             <button onclick="window.print()" class="btn btn-primary">🖨️ Print</button>
-            <a href="{{ route('transfers.index') }}" class="btn btn-secondary">← Back</a>
+            <a href="{{ route('stock-transfers.index') }}" class="btn btn-secondary">← Back</a>
         </div>
     </div>
 </div>
@@ -98,7 +98,7 @@
             Every line must reconcile: <strong>received + damaged = sent</strong>. Transit damage is auto-logged as branch wastage.
         </p>
 
-        <form action="{{ route('transfers.receive', $transfer) }}" method="POST">
+        <form action="{{ route('stock-transfers.receive', $transfer) }}" method="POST">
             @csrf
 
             <div class="form-group" style="max-width 220px; margin-bottom: 1rem;">
@@ -145,7 +145,7 @@
             </div>
         </form>
 
-        <form action="{{ route('transfers.cancel', $transfer) }}" method="POST" style="margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border);"
+        <form action="{{ route('stock-transfers.cancel', $transfer) }}" method="POST" style="margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border);"
               onsubmit="return confirm('ট্রান্সফার বাতিল করে স্টক ফেরত দেবেন?');">
             @csrf
             <button type="submit" class="btn btn-danger">Cancel Transfer</button>

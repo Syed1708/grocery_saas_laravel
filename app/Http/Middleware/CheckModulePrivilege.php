@@ -58,6 +58,7 @@ class CheckModulePrivilege
             'loans' => 'accounts.manage',
             'partners' => 'family.ledger',
             'stock' => 'inventory.transfer',
+            'stock-transfers' => 'inventory.transfer',
             'wastages' => 'inventory.wastage',
             'reports' => 'reports.view',
             'closings' => 'reports.view',

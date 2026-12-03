@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Traits\BelongsToBranch; // 👈 1. Import Trait
 use HasinHayder\Tyro\Concerns\HasTyroRoles;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
@@ -12,7 +13,7 @@ use Laravel\Sanctum\HasApiTokens;
 class User extends Authenticatable
 {
     // 👇 2. Add BelongsToBranch here
-    use HasApiTokens, HasFactory, Notifiable, HasTyroRoles, BelongsToBranch;
+    use BelongsToBranch, HasApiTokens, HasFactory, HasTyroRoles, Notifiable;
 
     protected $fillable = [
         'branch_id',
@@ -20,18 +21,23 @@ class User extends Authenticatable
         'email',
         'phone',
         'password',
+        'supervisor_pin',
+        'custom_permissions',
     ];
 
     protected $hidden = [
         'password',
         'remember_token',
+        'supervisor_pin',
     ];
 
     protected function casts(): array
     {
         return [
             'email_verified_at' => 'datetime',
-            'password'          => 'hashed',
+            'password' => 'hashed',
+            'supervisor_pin' => 'hashed',
+            'custom_permissions' => 'array',
         ];
     }
 
@@ -67,10 +73,10 @@ class User extends Authenticatable
         })->unique('id');
     }
 
-     /**
+    /**
      * Link user account to their staff profile
      */
-    public function staffProfile(): \Illuminate\Database\Eloquent\Relations\HasOne
+    public function staffProfile(): HasOne
     {
         return $this->hasOne(StaffProfile::class, 'user_id');
     }

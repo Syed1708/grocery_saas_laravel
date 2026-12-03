@@ -20,23 +20,27 @@ class Product extends Model
         'name_en',
         'barcode',
         'sku',
+        'description',
         'purchase_price',
         'selling_price',
         'wholesale_price',
         'vat_percent',
         'expiry_date',
         'alert_quantity',
+        'bulk_unit_name',
+        'conversion_factor',
         'image',
         'status',
     ];
 
     protected $casts = [
-        'purchase_price'  => 'decimal:2',
-        'selling_price'   => 'decimal:2',
+        'purchase_price' => 'decimal:2',
+        'selling_price' => 'decimal:2',
         'wholesale_price' => 'decimal:2',
-        'vat_percent'     => 'decimal:2',
-        'alert_quantity'  => 'decimal:2',
-        'expiry_date'     => 'date',
+        'vat_percent' => 'decimal:2',
+        'alert_quantity' => 'decimal:2',
+        'conversion_factor' => 'decimal:2',
+        'expiry_date' => 'date',
     ];
 
     public function section(): BelongsTo
@@ -65,12 +69,27 @@ class Product extends Model
     }
 
     /**
-     * Get real-time stock quantity for the active branch in session
+     * Real-time stock quantity for the active branch.
+     *
+     * When the caller eager-loaded a branch-scoped `stocks` relation the value is
+     * read from memory instead of issuing a query per product (this method used to
+     * run a fresh query on every call, which made the POS page fire 2 queries per
+     * product). Falls back to a single query when the relation is not loaded.
      */
     public function currentStock(): float
     {
-        $branchId = session('active_branch_id') ?? Branch::where('is_main', true)->value('id') ?? Branch::first()?->id;
+        if ($this->relationLoaded('stocks')) {
+            $stock = $this->stocks->first();
+
+            return $stock ? (float) $stock->quantity : 0.00;
+        }
+
+        $branchId = session('active_branch_id')
+            ?? Branch::where('is_main', true)->value('id')
+            ?? Branch::first()?->id;
+
         $stock = $this->stocks()->where('branch_id', $branchId)->first();
+
         return $stock ? (float) $stock->quantity : 0.00;
     }
 
@@ -90,6 +109,7 @@ class Product extends Model
         if ($this->selling_price > 0) {
             return round((($this->selling_price - $this->purchase_price) / $this->selling_price) * 100, 1);
         }
+
         return 0.0;
     }
 

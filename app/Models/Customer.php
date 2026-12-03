@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Customer extends Model
@@ -11,10 +12,14 @@ class Customer extends Model
     use HasFactory;
 
     protected $fillable = [
+        'branch_id',
         'name',
         'phone',
         'email',
+        'type',
         'address',
+        'village',
+        'district',
         'credit_limit',
         'opening_due',
         'current_due',
@@ -23,9 +28,14 @@ class Customer extends Model
 
     protected $casts = [
         'credit_limit' => 'decimal:2',
-        'opening_due'  => 'decimal:2',
-        'current_due'  => 'decimal:2',
+        'opening_due' => 'decimal:2',
+        'current_due' => 'decimal:2',
     ];
+
+    public function branch(): BelongsTo
+    {
+        return $this->belongsTo(Branch::class);
+    }
 
     public function sales(): HasMany
     {

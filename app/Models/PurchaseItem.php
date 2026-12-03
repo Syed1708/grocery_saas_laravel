@@ -15,14 +15,20 @@ class PurchaseItem extends Model
         'product_id',
         'unit_id',
         'quantity',
+        'billed_quantity',
+        'damaged_quantity',
+        'missing_quantity',
         'unit_cost',
         'commission', // 👈 Added
         'line_total',
     ];
 
     protected $casts = [
-        'quantity'   => 'decimal:2',
-        'unit_cost'  => 'decimal:2',
+        'quantity' => 'decimal:2',
+        'billed_quantity' => 'decimal:2',
+        'damaged_quantity' => 'decimal:2',
+        'missing_quantity' => 'decimal:2',
+        'unit_cost' => 'decimal:2',
         'commission' => 'decimal:2',
         'line_total' => 'decimal:2',
     ];

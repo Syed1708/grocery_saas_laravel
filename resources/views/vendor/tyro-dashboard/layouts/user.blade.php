@@ -20,9 +20,12 @@
         @endphp
         <link rel="icon" href="{{ $faviconUrl }}">
     @endif
-    <!-- Fonts -->
+    <!-- Fonts: loaded non-blocking so a slow CDN cannot delay first paint -->
     <link rel="preconnect" href="https://fonts.bunny.net">
-    <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700&display=swap" rel="stylesheet" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700&display=swap" rel="stylesheet"
+        media="print" onload="this.media='all'">
+    <noscript><link href="https://fonts.bunny.net/css?family=inter:400,500,600,700&display=swap" rel="stylesheet"></noscript>
 
     @include('tyro-dashboard::partials.styles')
     @stack('styles')

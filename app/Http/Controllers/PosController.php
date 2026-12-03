@@ -21,9 +21,22 @@ class PosController extends Controller
     {
         $categories = Category::active()->get();
         $customers = Customer::active()->orderBy('name')->get();
-        $products = Product::with(['unit', 'category'])->active()->orderBy('name')->get();
 
-        $activeBranchId = session('active_branch_id') ?? Branch::where('is_main', true)->value('id') ?? Branch::first()?->id;
+        $activeBranchId = session('active_branch_id')
+            ?? Branch::where('is_main', true)->value('id')
+            ?? Branch::first()?->id;
+
+        // Only the active branch's stock row is needed; loading it eagerly keeps
+        // Product::currentStock() from issuing one query per product.
+        $products = Product::with([
+            'unit:id,short_code,name',
+            'category:id,name',
+            'stocks' => fn ($q) => $q->where('branch_id', $activeBranchId),
+        ])->active()
+            ->select('id', 'category_id', 'unit_id', 'name', 'name_en', 'barcode', 'sku', 'selling_price', 'alert_quantity', 'image')
+            ->orderBy('name')
+            ->get();
+
         $activeBranch = Branch::find($activeBranchId);
 
         $vatPercent = (float) ShopSetting::get('vat_percent', 0);

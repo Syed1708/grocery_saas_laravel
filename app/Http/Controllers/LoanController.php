@@ -35,20 +35,21 @@ class LoanController extends Controller
     public function create()
     {
         $accounts = Account::active()->get();
+
         return view('loans.create', compact('accounts'));
     }
 
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'type'        => 'required|in:taken,given',
+            'type' => 'required|in:taken,given',
             'person_name' => 'required|string|max:191',
-            'phone'       => 'nullable|string|max:20',
-            'amount'      => 'required|numeric|gt:0',
-            'loan_date'   => 'required|date',
-            'due_date'    => 'nullable|date',
-            'account_id'  => 'required|exists:accounts,id',
-            'notes'       => 'nullable|string',
+            'phone' => 'nullable|string|max:20',
+            'amount' => 'required|numeric|gt:0',
+            'loan_date' => 'required|date',
+            'due_date' => 'nullable|date',
+            'account_id' => 'required|exists:accounts,id',
+            'notes' => 'nullable|string',
         ]);
 
         $activeBranchId = session('active_branch_id') ?? Branch::where('is_main', true)->value('id') ?? Branch::first()?->id;
@@ -64,6 +65,9 @@ class LoanController extends Controller
             $validated['total_paid'] = 0.00;
             $validated['remaining_amount'] = $amount;
             $validated['status'] = 'active';
+            $validated['loan_no'] = 'LN-'
+                .strtoupper($validated['type'] === 'taken' ? 'RCV' : 'GIV').'-'
+                .date('ymd').'-'.strtoupper(Str::random(4));
 
             $loan = Loan::create($validated);
 
@@ -73,15 +77,15 @@ class LoanController extends Controller
                 $balanceAfter = $account->fresh()->current_balance;
 
                 AccountTransaction::create([
-                    'branch_id'        => $activeBranchId,
-                    'account_id'       => $account->id,
-                    'type'             => 'loan',
-                    'amount'           => $amount,
-                    'balance_after'    => $balanceAfter,
+                    'branch_id' => $activeBranchId,
+                    'account_id' => $account->id,
+                    'type' => 'loan_disbursement',
+                    'amount' => $amount,
+                    'balance_after' => $balanceAfter,
                     'transaction_date' => $loan->loan_date,
-                    'trx_code'         => 'LOAN-RCV-' . strtoupper(Str::random(5)),
-                    'note'             => "দোকানের ঋণ গ্রহণ (Loan Taken) from {$loan->person_name}",
-                    'user_id'          => auth()->id(),
+                    'trx_code' => 'LOAN-RCV-'.strtoupper(Str::random(5)),
+                    'note' => "দোকানের ঋণ গ্রহণ (Loan Taken) from {$loan->person_name}",
+                    'user_id' => auth()->id(),
                 ]);
             } else {
                 // Outflow: Debit the chosen account
@@ -89,15 +93,15 @@ class LoanController extends Controller
                 $balanceAfter = $account->fresh()->current_balance;
 
                 AccountTransaction::create([
-                    'branch_id'        => $activeBranchId,
-                    'account_id'       => $account->id,
-                    'type'             => 'loan',
-                    'amount'           => $amount,
-                    'balance_after'    => $balanceAfter,
+                    'branch_id' => $activeBranchId,
+                    'account_id' => $account->id,
+                    'type' => 'loan_disbursement',
+                    'amount' => $amount,
+                    'balance_after' => $balanceAfter,
                     'transaction_date' => $loan->loan_date,
-                    'trx_code'         => 'LOAN-GIV-' . strtoupper(Str::random(5)),
-                    'note'             => "হাওলাত / ধার প্রদান (Loan Given) to {$loan->person_name}",
-                    'user_id'          => auth()->id(),
+                    'trx_code' => 'LOAN-GIV-'.strtoupper(Str::random(5)),
+                    'note' => "হাওলাত / ধার প্রদান (Loan Given) to {$loan->person_name}",
+                    'user_id' => auth()->id(),
                 ]);
             }
         });
@@ -117,11 +121,11 @@ class LoanController extends Controller
     public function addInstallment(Request $request, Loan $loan)
     {
         $request->validate([
-            'amount'         => 'required|numeric|gt:0|max:' . $loan->remaining_amount,
-            'payment_date'   => 'required|date',
-            'account_id'     => 'required|exists:accounts,id',
+            'amount' => 'required|numeric|gt:0|max:'.$loan->remaining_amount,
+            'payment_date' => 'required|date',
+            'account_id' => 'required|exists:accounts,id',
             'payment_method' => 'required|string|in:cash,bank,bkash,nagad',
-            'note'           => 'nullable|string',
+            'note' => 'nullable|string',
         ]);
 
         $account = Account::findOrFail($request->account_id);
@@ -133,16 +137,16 @@ class LoanController extends Controller
         }
 
         DB::transaction(function () use ($request, $loan, $account, $amount) {
-            $voucherNo = 'INST-' . date('ymd') . '-' . rand(100, 999);
+            $voucherNo = 'INST-'.date('ymd').'-'.rand(100, 999);
 
             LoanInstallment::create([
-                'loan_id'        => $loan->id,
-                'account_id'     => $account->id,
-                'payment_date'   => $request->payment_date,
-                'amount'         => $amount,
-                'voucher_no'     => $voucherNo,
+                'loan_id' => $loan->id,
+                'account_id' => $account->id,
+                'payment_date' => $request->payment_date,
+                'amount' => $amount,
+                'voucher_no' => $voucherNo,
                 'payment_method' => $request->payment_method,
-                'note'           => $request->note,
+                'note' => $request->note,
             ]);
 
             // Update loan balances
@@ -151,9 +155,9 @@ class LoanController extends Controller
             $newStatus = ($newRemaining <= 0) ? 'paid' : 'active';
 
             $loan->update([
-                'total_paid'       => $newPaid,
+                'total_paid' => $newPaid,
                 'remaining_amount' => $newRemaining,
-                'status'           => $newStatus,
+                'status' => $newStatus,
             ]);
 
             // Adjust Account Balance & Ledger
@@ -163,15 +167,15 @@ class LoanController extends Controller
                 $balanceAfter = $account->fresh()->current_balance;
 
                 AccountTransaction::create([
-                    'branch_id'        => $loan->branch_id,
-                    'account_id'       => $account->id,
-                    'type'             => 'loan',
-                    'amount'           => $amount,
-                    'balance_after'    => $balanceAfter,
+                    'branch_id' => $loan->branch_id,
+                    'account_id' => $account->id,
+                    'type' => 'loan_repayment',
+                    'amount' => $amount,
+                    'balance_after' => $balanceAfter,
                     'transaction_date' => $request->payment_date,
-                    'trx_code'         => $voucherNo,
-                    'note'             => "ঋণের কিস্তি পরিশোধ (Loan Repaid) to {$loan->person_name}",
-                    'user_id'          => auth()->id(),
+                    'trx_code' => $voucherNo,
+                    'note' => "ঋণের কিস্তি পরিশোধ (Loan Repaid) to {$loan->person_name}",
+                    'user_id' => auth()->id(),
                 ]);
             } else {
                 // Collecting repayment on loan given -> Credit
@@ -179,15 +183,15 @@ class LoanController extends Controller
                 $balanceAfter = $account->fresh()->current_balance;
 
                 AccountTransaction::create([
-                    'branch_id'        => $loan->branch_id,
-                    'account_id'       => $account->id,
-                    'type'             => 'loan',
-                    'amount'           => $amount,
-                    'balance_after'    => $balanceAfter,
+                    'branch_id' => $loan->branch_id,
+                    'account_id' => $account->id,
+                    'type' => 'loan_repayment',
+                    'amount' => $amount,
+                    'balance_after' => $balanceAfter,
                     'transaction_date' => $request->payment_date,
-                    'trx_code'         => $voucherNo,
-                    'note'             => "হাওলাত কিস্তি আদায় (Hawlat Collected) from {$loan->person_name}",
-                    'user_id'          => auth()->id(),
+                    'trx_code' => $voucherNo,
+                    'note' => "হাওলাত কিস্তি আদায় (Hawlat Collected) from {$loan->person_name}",
+                    'user_id' => auth()->id(),
                 ]);
             }
         });
@@ -202,6 +206,7 @@ class LoanController extends Controller
         }
 
         $loan->delete();
+
         return redirect()->route('loans.index')->with('success', 'রেকর্ড মুছে ফেলা হয়েছে!');
     }
 }

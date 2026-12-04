@@ -63,6 +63,10 @@
                 <td>Net Revenue</td>
                 <td style="text-align: right; font-family: monospace;">৳{{ number_format($salesSubtotal - $salesDiscount, 2) }}</td>
             </tr>
+            <tr>
+                <td></td>
+                <td style="text-align: right; font-family: monospace; color: var(--muted-foreground); font-size: 11px;">Gross margin {{ number_format($grossMarginPercent, 1) }}% · Net margin {{ number_format($netMarginPercent, 1) }}%</td>
+            </tr>
 
             <tr style="background: var(--muted, rgba(148,163,184,0.08)); font-weight: 800;">
                 <td colspan="2">COST OF GOODS SOLD (বিক্রীত পণ্যের ক্রয়মূল্য)</td>
@@ -96,9 +100,17 @@
                 <td>Payroll (বেতন)</td>
                 <td style="text-align: right; font-family: monospace;">৳{{ number_format($payroll, 2) }}</td>
             </tr>
+            <tr style="font-weight: 700;">
+                <td>Damaged Returns Loss (ফেরত নষ্ট পণ্য)</td>
+                <td style="text-align: right; font-family: monospace;">৳{{ number_format($damagedValue, 2) }}</td>
+            </tr>
             <tr>
-                <td>Damaged Goods Loss (নষ্ট পণ্য)</td>
-                <td style="text-align: right; font-family: monospace;">৳{{ number_format($damagedGoodsLoss, 2) }}</td>
+                <td>Stock Wastage Loss (স্টক ক্ষতি)</td>
+                <td style="text-align: right; font-family: monospace;">৳{{ number_format($stockWastageLoss, 2) }}</td>
+            </tr>
+            <tr>
+                <td>Total Damaged Goods Loss</td>
+                <td style="text-align: right; font-family: monospace; color: var(--danger, #ef4444);">৳{{ number_format($damagedGoodsLoss, 2) }}</td>
             </tr>
             <tr style="font-weight: 700;">
                 <td>Total Operating Expenses</td>

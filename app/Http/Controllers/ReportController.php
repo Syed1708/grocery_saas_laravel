@@ -19,6 +19,7 @@ use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\SaleReturnItem;
 use App\Models\ShopSetting;
+use App\Models\StockWastage;
 use App\Models\Supplier;
 use App\Models\SupplierPayment;
 use Illuminate\Http\Request;
@@ -566,17 +567,32 @@ class ReportController extends Controller
             $this->dateRange($q, 'sale_date', $fromDate, $toDate);
         })->sum(DB::raw('quantity * purchase_cost'));
 
-        // 2. Sale returns: RESTOCK reduces COGS, DAMAGED stays in COGS and becomes a loss.
+        // 2. Sale returns. Value at the ORIGINAL sale line cost so a later
+        // purchase-price change cannot rewrite history (matches the blueprint):
+        // RESTOCK reduces COGS, DAMAGED stays in COGS and is booked as a loss.
         $returnItems = SaleReturnItem::whereHas('returnRecord', function ($q) use ($fromDate, $toDate) {
             $this->dateRange($q, 'return_date', $fromDate, $toDate);
-        })->with('product')->get();
+        })->with(['product', 'returnRecord.sale.items'])->get();
 
         $restockValue = 0.0;
         $damagedValue = 0.0;
 
         foreach ($returnItems as $item) {
-            $cost = (float) $item->product?->purchase_price;
-            $value = $cost * (float) $item->quantity;
+            // Map product => historical purchase cost from the originating sale.
+            $historicalCosts = [];
+            foreach ($item->returnRecord?->sale?->items ?? [] as $saleItem) {
+                if (! isset($historicalCosts[$saleItem->product_id])) {
+                    $historicalCosts[$saleItem->product_id] = (float) $saleItem->purchase_cost;
+                }
+            }
+
+            $lineCost = $historicalCosts[$item->product_id] ?? 0.0;
+
+            if ($lineCost <= 0) {
+                $lineCost = (float) $item->product?->purchase_price;
+            }
+
+            $value = $lineCost * (float) $item->quantity;
 
             if ($item->item_condition === 'restock') {
                 $restockValue += $value;
@@ -597,8 +613,23 @@ class ReportController extends Controller
         $otherIncome = (float) $this->dateRange(OtherIncome::query(), 'income_date', $fromDate, $toDate)->sum('amount');
 
         $damagedGoodsLoss = $damagedValue;
+
+        // Stock wastage is written off directly from inventory with no expense
+        // row, so it must be added to the loss explicitly — otherwise profit is
+        // overstated. Parity with the blueprint's P&L.
+        $stockWastageLoss = (float) StockWastage::withoutGlobalScopes()
+            ->whereDate('date', '>=', $fromDate)
+            ->whereDate('date', '<=', $toDate)
+            ->sum('total_cost');
+
+        $damagedGoodsLoss += $stockWastageLoss;
+
         $totalOpex = $operatingExpenses + $payroll + $damagedGoodsLoss;
         $netProfit = $grossProfit - $totalOpex + $otherIncome;
+
+        $netRevenue = $salesSubtotal - $salesDiscount;
+        $grossMarginPercent = $netRevenue > 0 ? ($grossProfit / $netRevenue) * 100 : 0.0;
+        $netMarginPercent = $netRevenue > 0 ? ($netProfit / $netRevenue) * 100 : 0.0;
 
         if ($request->input('export') === 'csv') {
             return CsvHelper::stream(
@@ -612,12 +643,16 @@ class ReportController extends Controller
                     ['COGS', 'Restocked Returns', round($restockValue, 2)],
                     ['COGS', 'Net COGS', round($netCogs, 2)],
                     ['Profit', 'Gross Profit', round($grossProfit, 2)],
+                    ['Profit', 'Gross Margin %', round($grossMarginPercent, 2)],
                     ['Expense', 'Shop Expenses', round($operatingExpenses, 2)],
                     ['Expense', 'Payroll', round($payroll, 2)],
+                    ['Expense', 'Damaged Returns Loss', round($damagedValue, 2)],
+                    ['Expense', 'Stock Wastage Loss', round($stockWastageLoss, 2)],
                     ['Expense', 'Damaged Goods Loss', round($damagedGoodsLoss, 2)],
                     ['Expense', 'Total Operating Expenses', round($totalOpex, 2)],
                     ['Income', 'Other Income', round($otherIncome, 2)],
                     ['Profit', 'Net Profit', round($netProfit, 2)],
+                    ['Profit', 'Net Margin %', round($netMarginPercent, 2)],
                 ]
             );
         }
@@ -626,7 +661,7 @@ class ReportController extends Controller
             'shop', 'fromDate', 'toDate', 'salesTotal', 'salesSubtotal', 'salesDiscount',
             'cogs', 'netCogs', 'restockValue', 'damagedValue', 'grossProfit',
             'operatingExpenses', 'payroll', 'otherIncome', 'damagedGoodsLoss',
-            'totalOpex', 'netProfit'
+            'stockWastageLoss', 'totalOpex', 'netProfit', 'grossMarginPercent', 'netMarginPercent'
         ));
     }
 

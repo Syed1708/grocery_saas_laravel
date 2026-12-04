@@ -34,40 +34,33 @@
                     আজকের ক্যাশ লেনদেন হিসাব (Today: {{ date('d M, Y') }})
                 </h3>
 
+                {{-- Totals are recomputed server-side; the form only submits the physical count. --}}
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; font-size: 0.875rem;">
                     <div style="color: var(--muted-foreground);">Opening Counter Cash (প্রারম্ভিক ক্যাশ):</div>
                     <div style="text-align: right; font-family: monospace; font-weight: 700;">৳{{ number_format($openingCash, 2) }}</div>
-                    <input type="hidden" name="opening_cash" value="{{ $openingCash }}">
 
                     <div style="color: var(--success, #10b981);">( + ) Cash Sales Today (নগদ বিক্রয়):</div>
                     <div style="text-align: right; font-family: monospace; font-weight: 700; color: var(--success, #10b981);">+ ৳{{ number_format($cashSales, 2) }}</div>
-                    <input type="hidden" name="cash_sales" value="{{ $cashSales }}">
 
                     <div style="color: var(--success, #10b981);">( + ) Due Collections in Cash (বাকি আদায়):</div>
                     <div style="text-align: right; font-family: monospace; font-weight: 700; color: var(--success, #10b981);">+ ৳{{ number_format($cashDueCollected, 2) }}</div>
-                    <input type="hidden" name="cash_due_collected" value="{{ $cashDueCollected }}">
 
                     <div style="color: var(--success, #10b981);">( + ) Other Incomes in Cash (অন্যান্য আয়):</div>
                     <div style="text-align: right; font-family: monospace; font-weight: 700; color: var(--success, #10b981);">+ ৳{{ number_format($cashOtherIncome, 2) }}</div>
-                    <input type="hidden" name="cash_other_income" value="{{ $cashOtherIncome }}">
 
                     <div style="color: var(--danger, #ef4444);">( - ) Cash Expenses (নগদ খরচ):</div>
                     <div style="text-align: right; font-family: monospace; font-weight: 700; color: var(--danger, #ef4444);">- ৳{{ number_format($cashExpenses, 2) }}</div>
-                    <input type="hidden" name="cash_expenses" value="{{ $cashExpenses }}">
 
                     <div style="color: var(--danger, #ef4444);">( - ) Supplier Cash Paid (মহাজন পরিশোধ):</div>
                     <div style="text-align: right; font-family: monospace; font-weight: 700; color: var(--danger, #ef4444);">- ৳{{ number_format($cashSupplierPaid, 2) }}</div>
-                    <input type="hidden" name="cash_supplier_paid" value="{{ $cashSupplierPaid }}">
 
                     <div style="color: var(--danger, #ef4444);">( - ) Cash Refunds (ফেরত রিফান্ড):</div>
                     <div style="text-align: right; font-family: monospace; font-weight: 700; color: var(--danger, #ef4444);">- ৳{{ number_format($cashRefunds, 2) }}</div>
-                    <input type="hidden" name="cash_refunds" value="{{ $cashRefunds }}">
                 </div>
 
                 <div style="border-top: 2px dashed var(--border); margin-top: 1rem; padding-top: 0.75rem; display: flex; justify-content: space-between; align-items: center;">
                     <strong style="font-size: 1rem; color: var(--foreground);">ড্রয়ারে মোট প্রত্যাশিত ক্যাশ (Expected Cash):</strong>
                     <strong style="font-size: 1.25rem; font-family: monospace; color: var(--primary, #0284c7);">৳{{ number_format($expectedCash, 2) }}</strong>
-                    <input type="hidden" name="expected_cash" id="expected_cash" value="{{ $expectedCash }}">
                 </div>
             </div>
 
@@ -100,8 +93,12 @@
 </div>
 
 <script>
+// Expected cash is computed on the server; read it from the rendered total so
+// the on-screen variance still updates live as the cashier types the count.
+const SERVER_EXPECTED_CASH = {{ (float) $expectedCash }};
+
 function calculateDifference() {
-    const expected = parseFloat(document.getElementById('expected_cash').value) || 0;
+    const expected = SERVER_EXPECTED_CASH;
     const counted = parseFloat(document.getElementById('counted_cash').value) || 0;
     const diff = counted - expected;
     const box = document.getElementById('variance_box');

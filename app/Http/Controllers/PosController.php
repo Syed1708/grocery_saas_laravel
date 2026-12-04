@@ -181,7 +181,15 @@ class PosController extends Controller
                 'payment_status' => $paymentStatus,
                 'offline_uuid' => $request->input('offline_uuid', Str::uuid()),
                 'is_synced' => true,
-                'notes' => "Split: Cash ৳{$cashPaid}, bKash ৳{$bkashPaid}, Bank ৳{$bankPaid}",
+                // Machine-readable split so the exact per-account amounts survive
+                // for receipts and rollback (blueprint stores SPLIT:{...}).
+                'notes' => 'SPLIT:'.json_encode([
+                    'cash' => round($cashPaid, 2),
+                    'bkash' => round($bkashPaid, 2),
+                    'bank' => round($bankPaid, 2),
+                    'nagad' => 0.0,
+                    'rocket' => 0.0,
+                ], JSON_UNESCAPED_UNICODE),
             ]);
 
             // 2. Deduct Branch Stock & Record Item Profit Snapshot

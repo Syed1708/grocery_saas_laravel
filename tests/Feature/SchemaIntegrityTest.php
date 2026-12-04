@@ -196,7 +196,16 @@ function modelCallChunk(string $source, array $hit, array $modelTables): array
 
     // Cut at the balanced closing paren so multi-argument calls such as
     // firstOrCreate([...], [...]) do not bleed into surrounding code.
-    $chunk = substr($source, $hit[0][1], 4000);
+    // The slice begins at `Model`, so skip to its first `[` and start there:
+    // that bracket is then depth 0(outer)=1 and payload keys are at depth 1.
+    $raw = substr($source, $hit[0][1], 4000);
+    $start = strpos($raw, '[');
+
+    if ($start === false) {
+        return [$class, $table, ''];
+    }
+
+    $chunk = substr($raw, $start);
     $depth = 0;
     $cut = strlen($chunk);
 
@@ -213,11 +222,16 @@ function modelCallChunk(string $source, array $hit, array $modelTables): array
         }
     }
 
-    return [$class, $table, substr($chunk, 0, $cut)];
+    return [$class, $table, substr($chunk, 0, $cut + 1)];
 }
 
 /**
  * Inspect an inline `Model::create([...])` payload slice.
+ *
+ * Only TOP-LEVEL keys count. A nested array (e.g. a JSON payload written into a
+ * `notes` column) has its own keys, and those are not columns — so depth is
+ * tracked and `['cash' => 100]` inside json_encode([...]) is not reported as
+ * `Sale::cash`.
  *
  * @return array<int, string>
  */
@@ -226,27 +240,48 @@ function inspectKeys(string $chunk, string $class, string $table, array $enumCol
     $problems = [];
     $cols = Schema::getColumnListing($table);
 
-    preg_match_all("/'([a-z_]+)'\s*=>/", $chunk, $keys);
+    // The slice starts after `Model::create(` — so its opening `[` is the first
+    // bracket, and payload keys sit at depth 1. Prime depth at 0 and count from
+    // the slice, which begins at the `[` (see modelCallChunk).
+    $depth = 0;
+    $length = strlen($chunk);
 
-    foreach (array_unique($keys[1]) as $key) {
-        if (! in_array($key, $cols, true)) {
-            $problems[] = "{$class}::{$key} has no column on `{$table}`";
+    for ($i = 0; $i < $length; $i++) {
+        $c = $chunk[$i];
+
+        if ($c === '[' || $c === '(') {
+            $depth++;
 
             continue;
         }
 
-        $enumKey = "{$table}.{$key}";
+        if ($c === ']' || $c === ')') {
+            $depth--;
 
-        if (isset($enumCols[$enumKey]) && preg_match_all("/'{$key}'\s*=>\s*'([a-z_]+)'/", $chunk, $vm)) {
-            foreach (array_unique($vm[1]) as $value) {
-                if (! in_array($value, $enumCols[$enumKey], true)) {
-                    $problems[] = "{$table}.{$key}='{$value}' is not in the enum";
+            continue;
+        }
+
+        // A key is a quoted identifier followed by => at depth 1.
+        if ($depth === 1 && $c === "'" && preg_match("/^'([a-z_]+)'\\s*=>/", substr($chunk, $i), $m)) {
+            $key = $m[1];
+
+            if (! in_array($key, $cols, true)) {
+                $problems[] = "{$class}::{$key} has no column on `{$table}`";
+            } else {
+                $enumKey = "{$table}.{$key}";
+
+                if (isset($enumCols[$enumKey])
+                    && preg_match("/'{$key}'\\s*=>\\s*'([a-z_]+)'/", $chunk, $vm)
+                    && ! in_array($vm[1], $enumCols[$enumKey], true)) {
+                    $problems[] = "{$table}.{$key}='{$vm[1]}' is not in the enum";
                 }
             }
+
+            $i += strlen($m[0]) - 1;
         }
     }
 
-    return $problems;
+    return array_values(array_unique($problems));
 }
 
 test('no controller writes a column that does not exist', function () {

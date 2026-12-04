@@ -19,10 +19,10 @@ class CashRegisterController extends Controller
     private function getShopInfo(): array
     {
         return [
-            'name'       => ShopSetting::get('shop_name', 'মেসার্স মদিনা জেনারেল স্টোর'),
-            'name_en'    => ShopSetting::get('shop_name_en', 'Madina General Store'),
-            'address'    => ShopSetting::get('address', 'দোকান নং ১২, কাওরান বাজার, ঢাকা'),
-            'phone'      => ShopSetting::get('phone', '01712345678'),
+            'name' => ShopSetting::get('shop_name', 'মেসার্স মদিনা জেনারেল স্টোর'),
+            'name_en' => ShopSetting::get('shop_name_en', 'Madina General Store'),
+            'address' => ShopSetting::get('address', 'দোকান নং ১২, কাওরান বাজার, ঢাকা'),
+            'phone' => ShopSetting::get('phone', '01712345678'),
             'print_time' => now()->format('d M, Y h:i A'),
         ];
     }
@@ -30,6 +30,7 @@ class CashRegisterController extends Controller
     public function index()
     {
         $closings = CashRegister::with(['user', 'branch'])->latest('closing_date')->paginate(15);
+
         return view('reports.closings.index', compact('closings'));
     }
 
@@ -69,7 +70,7 @@ class CashRegisterController extends Controller
             ->sum('total_refund');
 
         // Total Receipts & Payments
-        $totalCashIn  = $openingCash + $cashSales + $cashDueCollected + $cashOtherIncome;
+        $totalCashIn = $openingCash + $cashSales + $cashDueCollected + $cashOtherIncome;
         $totalCashOut = $cashExpenses + $cashSupplierPaid + $cashRefunds;
         $expectedCash = $totalCashIn - $totalCashOut;
 
@@ -84,46 +85,78 @@ class CashRegisterController extends Controller
 
     public function store(Request $request)
     {
+        // The client may only supply what the cashier physically counted.
+        // Every financial total is recomputed here from the ledger — otherwise a
+        // cashier could submit a matching expected_cash and make the drawer
+        // reconcile perfectly regardless of what actually happened.
         $validated = $request->validate([
-            'closing_date'       => 'required|date',
-            'opening_cash'       => 'required|numeric|min:0',
-            'cash_sales'         => 'required|numeric|min:0',
-            'cash_due_collected' => 'required|numeric|min:0',
-            'cash_other_income'  => 'required|numeric|min:0',
-            'cash_expenses'      => 'required|numeric|min:0',
-            'cash_supplier_paid' => 'required|numeric|min:0',
-            'cash_refunds'       => 'required|numeric|min:0',
-            'expected_cash'      => 'required|numeric',
-            'counted_cash'       => 'required|numeric|min:0',
-            'total_invoices'     => 'required|integer|min:0',
-            'notes'              => 'nullable|string',
+            'closing_date' => 'required|date',
+            'counted_cash' => 'required|numeric|min:0',
+            'notes' => 'nullable|string',
         ]);
 
-        $activeBranchId = session('active_branch_id') ?? Branch::where('is_main', true)->value('id') ?? Branch::first()?->id;
+        $activeBranchId = session('active_branch_id')
+            ?? Branch::where('is_main', true)->value('id')
+            ?? Branch::first()?->id;
+
+        $closingDate = $validated['closing_date'];
+
+        // Server-side recomputation — mirrors buildShiftSummary().
+        $cashSales = (float) Sale::whereDate('sale_date', $closingDate)
+            ->whereIn('payment_method', ['cash', 'mixed'])
+            ->sum('paid_amount');
+
+        $cashDueCollected = (float) CustomerPayment::whereDate('payment_date', $closingDate)
+            ->where('payment_method', 'cash')
+            ->sum('amount');
+
+        $cashOtherIncome = (float) OtherIncome::whereDate('income_date', $closingDate)
+            ->where('payment_method', 'cash')
+            ->sum('amount');
+
+        $cashExpenses = (float) Expense::whereDate('expense_date', $closingDate)
+            ->where('payment_method', 'cash')
+            ->sum('amount');
+
+        $cashSupplierPaid = (float) SupplierPayment::whereDate('payment_date', $closingDate)
+            ->where('payment_method', 'cash')
+            ->sum('amount');
+
+        $cashRefunds = (float) SaleReturn::whereDate('return_date', $closingDate)
+            ->where('refund_method', 'cash')
+            ->sum('total_refund');
+
+        $totalInvoices = Sale::whereDate('sale_date', $closingDate)->count();
+
+        // Opening cash comes from the cash drawer account, not the request.
+        $cashAccount = Account::where('type', 'cash')->first();
+        $openingCash = $cashAccount ? (float) $cashAccount->opening_balance : 0.0;
+
+        $expected = $openingCash + $cashSales + $cashDueCollected + $cashOtherIncome
+            - $cashExpenses - $cashSupplierPaid - $cashRefunds;
 
         $counted = (float) $validated['counted_cash'];
-        $expected = (float) $validated['expected_cash'];
-        $difference = $counted - $expected;
+        $difference = round($counted - $expected, 2);
 
         $closing = CashRegister::create([
-            'branch_id'          => $activeBranchId,
-            'user_id'            => auth()->id(),
-            'closing_date'       => $validated['closing_date'],
-            'opening_time'       => '08:00:00',
-            'closing_time'       => now()->toTimeString(),
-            'opening_cash'       => $validated['opening_cash'],
-            'cash_sales'         => $validated['cash_sales'],
-            'cash_due_collected' => $validated['cash_due_collected'],
-            'cash_other_income'  => $validated['cash_other_income'],
-            'cash_expenses'      => $validated['cash_expenses'],
-            'cash_supplier_paid' => $validated['cash_supplier_paid'],
-            'cash_refunds'       => $validated['cash_refunds'],
-            'expected_cash'      => $expected,
-            'counted_cash'       => $counted,
-            'difference'         => $difference,
-            'total_invoices'     => $validated['total_invoices'],
-            'notes'              => $validated['notes'],
-            'status'             => 'closed',
+            'branch_id' => $activeBranchId,
+            'user_id' => auth()->id(),
+            'closing_date' => $closingDate,
+            'opening_time' => '08:00:00',
+            'closing_time' => now()->toTimeString(),
+            'opening_cash' => $openingCash,
+            'cash_sales' => $cashSales,
+            'cash_due_collected' => $cashDueCollected,
+            'cash_other_income' => $cashOtherIncome,
+            'cash_expenses' => $cashExpenses,
+            'cash_supplier_paid' => $cashSupplierPaid,
+            'cash_refunds' => $cashRefunds,
+            'expected_cash' => round($expected, 2),
+            'counted_cash' => $counted,
+            'difference' => $difference,
+            'total_invoices' => $totalInvoices,
+            'notes' => $validated['notes'] ?? null,
+            'status' => 'closed',
         ]);
 
         return redirect()->route('closings.show', $closing)
@@ -134,6 +167,7 @@ class CashRegisterController extends Controller
     {
         $closing->load(['user', 'branch']);
         $shop = $this->getShopInfo();
+
         return view('reports.closings.show', compact('closing', 'shop'));
     }
 }

@@ -196,7 +196,18 @@ class SaleController extends Controller
     public function destroy(Sale $sale)
     {
         if (! Auth::user()->isAdmin()) {
-            abort(403, 'বিক্রয় চালান বাতিল করার অনুমতি শুধুমাত্র অ্যাডমিনের রয়েছে।');
+            abort(403, 'বিক্রয় চালান বাতিল করার অনুমতি শুধুমাত্র অ্যাডমিনের রয়েছে।');
+        }
+
+        // A sale with returns cannot be voided: deleting the invoice would leave
+        // the return rows orphaned (sale_id nulled) while the goods stay
+        // restocked, silently corrupting stock and the khata. Matches the
+        // blueprint's guard.
+        if ($sale->returns()->exists()) {
+            return back()->with(
+                'error',
+                'এই চালানের বিপরীতে ইতিমধ্যে সেলস রিটার্ন সম্পন্ন করা হয়েছে। চালানটি সরাসরি মুছে ফেলা সম্ভব নয়।'
+            );
         }
 
         DB::transaction(function () use ($sale) {

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\PaymentMethods;
 use App\Models\Account;
 use App\Models\AccountTransaction;
 use App\Models\Branch;
@@ -124,7 +125,7 @@ class LoanController extends Controller
             'amount' => 'required|numeric|gt:0|max:'.$loan->remaining_amount,
             'payment_date' => 'required|date',
             'account_id' => 'required|exists:accounts,id',
-            'payment_method' => 'required|string|in:cash,bank,bkash,nagad',
+            'payment_method' => 'required|string|'.PaymentMethods::rule(),
             'note' => 'nullable|string',
         ]);
 

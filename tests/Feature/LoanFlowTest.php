@@ -68,14 +68,18 @@ test('loan ledger rows use values the type enum actually allows', function () {
     expect($tx->type)->toBeIn(['loan_disbursement', 'loan_repayment']);
 
     $loan = Loan::first();
-    $this->actingAs($this->user)->post(route('loans.installments', $loan), [
-        'amount' => 100,
-        'payment_date' => now()->toDateString(),
-        'account_id' => $this->cash->id,
-        'payment_method' => 'cash',
-        'note' => 'first installment',
-    ]);
+
+    // withoutExceptionHandling so a real 500 shows its cause instead of a bare status.
+    $this->actingAs($this->user)
+        ->withoutExceptionHandling()
+        ->post(route('loans.installments', $loan), [
+            'amount' => 100,
+            'payment_date' => now()->toDateString(),
+            'account_id' => $this->cash->id,
+            'payment_method' => 'cash',
+            'note' => 'first installment',
+        ]);
 
     $repay = AccountTransaction::where('type', 'loan_repayment')->first();
-    expect($repay)->not->toBeNull();
+    expect($repay)->not->toBeNull('no loan_repayment ledger row was written');
 });

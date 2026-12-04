@@ -11,7 +11,6 @@ use Illuminate\Support\Facades\DB;
 
 class BankChequeController extends Controller
 {
-
     /**
      * Display a listing of bank cheques with filters & ledger totals.
      */
@@ -34,8 +33,8 @@ class BankChequeController extends Controller
             $s = trim($request->search);
             $query->where(function ($q) use ($s) {
                 $q->where('cheque_number', 'like', "%{$s}%")
-                  ->orWhere('party_name', 'like', "%{$s}%")
-                  ->orWhere('bank_name', 'like', "%{$s}%");
+                    ->orWhere('party_name', 'like', "%{$s}%")
+                    ->orWhere('bank_name', 'like', "%{$s}%");
             });
         }
 
@@ -51,8 +50,8 @@ class BankChequeController extends Controller
         $cheques = $query->latest('cheque_date')->paginate(15)->withQueryString();
 
         // 6. Summary Totals (Pending Receivable vs Pending Payable)
-        $totalPending  = (float) (BankCheque::where('type', 'received')->where('status', 'pending')->sum('amount') ?? 0);
-        $totalCleared   = (float) (BankCheque::where('type', 'issued')->where('status', 'cleared')->sum('amount') ?? 0);
+        $totalPending = (float) (BankCheque::where('type', 'received')->where('status', 'pending')->sum('amount') ?? 0);
+        $totalCleared = (float) (BankCheque::where('type', 'issued')->where('status', 'cleared')->sum('amount') ?? 0);
 
         // 7. Active Accounts for Cheque Clearance dropdown
         $accounts = Account::active()->whereIn('type', ['bank', 'cash'])->get();
@@ -64,6 +63,7 @@ class BankChequeController extends Controller
             'accounts'
         ));
     }
+
     public function create()
     {
         return view('cheques.create');
@@ -72,14 +72,14 @@ class BankChequeController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'type'          => 'required|in:received,issued',
-            'party_type'    => 'required|in:customer,supplier,other',
-            'party_name'    => 'required|string|max:191',
-            'bank_name'     => 'required|string|max:191',
+            'type' => 'required|in:received,issued',
+            'party_type' => 'required|in:customer,supplier,other',
+            'party_name' => 'required|string|max:191',
+            'bank_name' => 'required|string|max:191',
             'cheque_number' => 'required|string|max:100',
-            'cheque_date'   => 'required|date',
-            'amount'        => 'required|numeric|gt:0',
-            'note'          => 'nullable|string',
+            'cheque_date' => 'required|date',
+            'amount' => 'required|numeric|gt:0',
+            'note' => 'nullable|string',
         ]);
 
         $activeBranchId = session('active_branch_id') ?? Branch::where('is_main', true)->value('id') ?? Branch::first()?->id;
@@ -95,13 +95,28 @@ class BankChequeController extends Controller
     public function updateStatus(Request $request, BankCheque $cheque)
     {
         $request->validate([
-            'status'        => 'required|in:cleared,bounced,cancelled',
-            'account_id'    => 'required_if:status,cleared|nullable|exists:accounts,id',
+            'status' => 'required|in:cleared,bounced,cancelled',
+            'account_id' => 'required_if:status,cleared|nullable|exists:accounts,id',
             'clearing_date' => 'required_if:status,cleared|nullable|date',
         ]);
 
         if ($cheque->status === 'cleared') {
             return back()->with('error', 'এই চেকটি ইতিপূর্বেই ক্লিয়ার করা হয়েছে!');
+        }
+
+        // Clearing an issued cheque is a real withdrawal. Refuse it up front when
+        // the account cannot cover it, instead of posting a negative balance.
+        if ($request->status === 'cleared' && $cheque->type === 'issued') {
+            $funding = Account::find($request->account_id);
+
+            if ($funding && (float) $funding->current_balance < (float) $cheque->amount) {
+                return back()->with(
+                    'error',
+                    "অপর্যাপ্ত ব্যালেন্স: {$funding->name} অ্যাকাউন্টে আছে ৳"
+                        .number_format((float) $funding->current_balance, 2)
+                        .', চেকের পরিমাণ ৳'.number_format((float) $cheque->amount, 2).'।'
+                );
+            }
         }
 
         DB::transaction(function () use ($request, $cheque) {
@@ -116,15 +131,15 @@ class BankChequeController extends Controller
                     $account->refresh();
 
                     AccountTransaction::create([
-                        'branch_id'        => $activeBranchId,
-                        'account_id'       => $account->id,
-                        'type'             => 'deposit',
-                        'amount'           => $cheque->amount,
-                        'balance_after'    => $account->current_balance,
+                        'branch_id' => $activeBranchId,
+                        'account_id' => $account->id,
+                        'type' => 'deposit',
+                        'amount' => $cheque->amount,
+                        'balance_after' => $account->current_balance,
                         'transaction_date' => $request->clearing_date ?? now()->toDateString(),
-                        'voucher_no'       => 'CHQ-CLR-' . date('ymd') . '-' . rand(100, 999),
-                        'note'             => "চেক ক্লিয়ারিং (প্রাপ্ত চেক #{$cheque->cheque_number}, {$cheque->party_name})",
-                        'user_id'          => auth()->id(),
+                        'voucher_no' => 'CHQ-CLR-'.date('ymd').'-'.rand(100, 999),
+                        'note' => "চেক ক্লিয়ারিং (প্রাপ্ত চেক #{$cheque->cheque_number}, {$cheque->party_name})",
+                        'user_id' => auth()->id(),
                     ]);
                 } else {
                     // Issued cheque cleared -> Deduct from bank balance
@@ -132,21 +147,21 @@ class BankChequeController extends Controller
                     $account->refresh();
 
                     AccountTransaction::create([
-                        'branch_id'        => $activeBranchId,
-                        'account_id'       => $account->id,
-                        'type'             => 'withdraw',
-                        'amount'           => $cheque->amount,
-                        'balance_after'    => $account->current_balance,
+                        'branch_id' => $activeBranchId,
+                        'account_id' => $account->id,
+                        'type' => 'withdraw',
+                        'amount' => $cheque->amount,
+                        'balance_after' => $account->current_balance,
                         'transaction_date' => $request->clearing_date ?? now()->toDateString(),
-                        'voucher_no'       => 'CHQ-DEB-' . date('ymd') . '-' . rand(100, 999),
-                        'note'             => "চেক ডেবিট (মহাজন চেক #{$cheque->cheque_number}, {$cheque->party_name})",
-                        'user_id'          => auth()->id(),
+                        'voucher_no' => 'CHQ-DEB-'.date('ymd').'-'.rand(100, 999),
+                        'note' => "চেক ডেবিট (মহাজন চেক #{$cheque->cheque_number}, {$cheque->party_name})",
+                        'user_id' => auth()->id(),
                     ]);
                 }
 
                 $cheque->update([
-                    'status'        => 'cleared',
-                    'account_id'    => $account->id,
+                    'status' => 'cleared',
+                    'account_id' => $account->id,
                     'clearing_date' => $request->clearing_date ?? now()->toDateString(),
                 ]);
             } else {
@@ -164,6 +179,7 @@ class BankChequeController extends Controller
         }
 
         $cheque->delete();
+
         return redirect()->route('cheques.index')->with('success', 'চেকের রেকর্ড মুছে ফেলা হয়েছে!');
     }
 }

@@ -150,6 +150,23 @@ class PartnerLedgerController extends Controller
         $isInjection = $validated['type'] === 'capital_injection';
         $accountId = $validated['account_id'] ?? null;
 
+        // A drawing takes real money out of a real account. Refuse it up front
+        // when the account cannot cover it, rather than driving the balance
+        // negative (blueprint: "অপর্যাপ্ত ব্যালেন্স").
+        if (! $isInjection) {
+            $fundingAccount = $accountId
+                ? Account::find($accountId)
+                : $this->accountForMethod($validated['payment_method']);
+
+            if ($fundingAccount && (float) $fundingAccount->current_balance < (float) $validated['amount']) {
+                return back()->withInput()->with(
+                    'error',
+                    "অপর্যাপ্ত ব্যালেন্স: {$fundingAccount->name} অ্যাকাউন্টে আছে ৳"
+                        .number_format((float) $fundingAccount->current_balance, 2).'।'
+                );
+            }
+        }
+
         DB::transaction(function () use ($validated, $partner, $isInjection, $accountId) {
             $transaction = PartnerTransaction::create([
                 'partner_id' => $partner->id,
@@ -275,9 +292,19 @@ class PartnerLedgerController extends Controller
                 $line['ration_id'] = $ration->id;
                 PartnerRationItem::create($line);
 
-                ProductStock::where('product_id', $line['product_id'])
+                // Atomic guard: only decrement when the row still has enough, so
+                // a concurrent sale cannot leave stock negative between the
+                // earlier check and this write.
+                $affected = ProductStock::where('product_id', $line['product_id'])
                     ->where('branch_id', $branchId)
+                    ->where('quantity', '>=', $line['quantity'])
                     ->decrement('quantity', $line['quantity']);
+
+                if ($affected === 0) {
+                    throw ValidationException::withMessages([
+                        'items' => 'স্টক পর্যাপ্ত নয় — অন্য একটি লেনদেন একই সময়ে স্টক কমিয়েছে।',
+                    ]);
+                }
             }
 
             $partner->recalculateBalance();
@@ -314,5 +341,20 @@ class PartnerLedgerController extends Controller
         return session('active_branch_id')
             ?? Branch::where('is_main', true)->value('id')
             ?? Branch::first()?->id;
+    }
+
+    /**
+     * The account that would fund a payment method, used to pre-check a drawing.
+     */
+    private function accountForMethod(string $paymentMethod): ?Account
+    {
+        $type = PaymentMethods::normalize($paymentMethod);
+
+        return Account::where('type', $type)->where('status', 'active')->first()
+            ?? Account::withoutGlobalScopes()
+                ->whereNull('branch_id')
+                ->where('type', $type)
+                ->where('status', 'active')
+                ->first();
     }
 }

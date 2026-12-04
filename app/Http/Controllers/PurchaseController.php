@@ -115,6 +115,9 @@ class PurchaseController extends Controller
             'items.*.quantity' => 'required|numeric|gt:0',
             'items.*.unit_cost' => 'required|numeric|min:0',
             'items.*.commission' => 'nullable|numeric|min:0',
+            'items.*.billed_quantity' => 'nullable|numeric|min:0',
+            'items.*.damaged_quantity' => 'nullable|numeric|min:0',
+            'items.*.missing_quantity' => 'nullable|numeric|min:0',
         ]);
 
         $activeBranchId = session('active_branch_id') ?? Branch::where('is_main', true)->value('id') ?? Branch::first()?->id;
@@ -124,7 +127,13 @@ class PurchaseController extends Controller
             $totalQty = 0;
 
             foreach ($request->items as $item) {
-                $qty = (float) $item['quantity'];
+                // Billed goods minus what arrived damaged or short: those units
+                // were never sellable, so they must not be paid for or stocked.
+                $billed = (float) ($item['billed_quantity'] ?? $item['quantity']);
+                $damaged = (float) ($item['damaged_quantity'] ?? 0);
+                $missing = (float) ($item['missing_quantity'] ?? 0);
+                $qty = max(0, $billed - $damaged - $missing);
+
                 $cost = (float) $item['unit_cost'];
                 $comm = (float) ($item['commission'] ?? 0);
                 $lineTotal = ($qty * $cost) - $comm;
@@ -179,7 +188,12 @@ class PurchaseController extends Controller
             // 2. Process Items: Stock Auto-Increment, Commission & Cost Update
             foreach ($request->items as $itemData) {
                 $product = Product::findOrFail($itemData['product_id']);
-                $qty = (float) $itemData['quantity'];
+
+                $billed = (float) ($itemData['billed_quantity'] ?? $itemData['quantity']);
+                $damaged = (float) ($itemData['damaged_quantity'] ?? 0);
+                $missing = (float) ($itemData['missing_quantity'] ?? 0);
+                $qty = max(0, $billed - $damaged - $missing);
+
                 $cost = (float) $itemData['unit_cost'];
                 $comm = (float) ($itemData['commission'] ?? 0);
                 $lineTotal = ($qty * $cost) - $comm;
@@ -189,13 +203,15 @@ class PurchaseController extends Controller
                     'product_id' => $product->id,
                     'unit_id' => $product->unit_id,
                     'quantity' => $qty,
+                    'billed_quantity' => $billed,
+                    'damaged_quantity' => $damaged,
+                    'missing_quantity' => $missing,
                     'unit_cost' => $cost,
                     'commission' => $comm,
                     'line_total' => $lineTotal,
                 ]);
 
-                // Increment branch stock
-                // 🚀 Clean & safe atomic branch stock increment:
+                // Stock rises by the NET quantity only.
                 $stock = ProductStock::firstOrCreate(
                     ['product_id' => $product->id, 'branch_id' => $activeBranchId],
                     ['quantity' => 0]
@@ -266,6 +282,9 @@ class PurchaseController extends Controller
             'items.*.quantity' => 'required|numeric|gt:0',
             'items.*.unit_cost' => 'required|numeric|min:0',
             'items.*.commission' => 'nullable|numeric|min:0',
+            'items.*.billed_quantity' => 'nullable|numeric|min:0',
+            'items.*.damaged_quantity' => 'nullable|numeric|min:0',
+            'items.*.missing_quantity' => 'nullable|numeric|min:0',
         ]);
 
         DB::transaction(function () use ($request, $purchase) {
@@ -288,7 +307,11 @@ class PurchaseController extends Controller
             $totalQty = 0;
 
             foreach ($request->items as $item) {
-                $qty = (float) $item['quantity'];
+                $billed = (float) ($item['billed_quantity'] ?? $item['quantity']);
+                $damaged = (float) ($item['damaged_quantity'] ?? 0);
+                $missing = (float) ($item['missing_quantity'] ?? 0);
+                $qty = max(0, $billed - $damaged - $missing);
+
                 $cost = (float) $item['unit_cost'];
                 $comm = (float) ($item['commission'] ?? 0);
                 $subtotal += ($qty * $cost) - $comm;
@@ -337,7 +360,12 @@ class PurchaseController extends Controller
 
             foreach ($request->items as $itemData) {
                 $product = Product::findOrFail($itemData['product_id']);
-                $qty = (float) $itemData['quantity'];
+
+                $billed = (float) ($itemData['billed_quantity'] ?? $itemData['quantity']);
+                $damaged = (float) ($itemData['damaged_quantity'] ?? 0);
+                $missing = (float) ($itemData['missing_quantity'] ?? 0);
+                $qty = max(0, $billed - $damaged - $missing);
+
                 $cost = (float) $itemData['unit_cost'];
                 $comm = (float) ($itemData['commission'] ?? 0);
 
@@ -346,6 +374,9 @@ class PurchaseController extends Controller
                     'product_id' => $product->id,
                     'unit_id' => $product->unit_id,
                     'quantity' => $qty,
+                    'billed_quantity' => $billed,
+                    'damaged_quantity' => $damaged,
+                    'missing_quantity' => $missing,
                     'unit_cost' => $cost,
                     'commission' => $comm,
                     'line_total' => ($qty * $cost) - $comm,

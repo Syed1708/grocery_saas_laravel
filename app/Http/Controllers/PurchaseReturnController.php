@@ -10,6 +10,7 @@ use App\Models\ProductStock;
 use App\Models\Purchase;
 use App\Models\PurchaseReturn;
 use App\Models\PurchaseReturnItem;
+use App\Models\ShopSetting;
 use App\Models\Supplier;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -179,7 +180,24 @@ class PurchaseReturnController extends Controller
     {
         $return->load(['supplier', 'items.product.unit', 'purchase']);
 
-        return view('purchases.returns.show', compact('return'));
+        // The printable header partial needs the shop identity.
+        $shop = $this->shopInfo();
+
+        return view('purchases.returns.show', compact('return', 'shop'));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function shopInfo(): array
+    {
+        return [
+            'name' => ShopSetting::get('shop_name', 'মেসার্স মদিনা জেনারেল স্টোর'),
+            'name_en' => ShopSetting::get('shop_name_en', 'Madina General Store'),
+            'address' => ShopSetting::get('address', 'দোকান নং ১২, কাওরান বাজার, ঢাকা'),
+            'phone' => ShopSetting::get('phone', '01712345678'),
+            'print_time' => now()->format('d M, Y h:i A'),
+        ];
     }
 
     public function destroy(PurchaseReturn $return)

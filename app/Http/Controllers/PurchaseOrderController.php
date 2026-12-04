@@ -7,6 +7,7 @@ use App\Models\Product;
 use App\Models\ProductStock;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderItem;
+use App\Models\ShopSetting;
 use App\Models\Supplier;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -111,7 +112,24 @@ class PurchaseOrderController extends Controller
     {
         $order->load(['supplier', 'items.product.unit']);
 
-        return view('purchases.orders.show', compact('order'));
+        // The printable header partial needs the shop identity.
+        $shop = $this->shopInfo();
+
+        return view('purchases.orders.show', compact('order', 'shop'));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function shopInfo(): array
+    {
+        return [
+            'name' => ShopSetting::get('shop_name', 'মেসার্স মদিনা জেনারেল স্টোর'),
+            'name_en' => ShopSetting::get('shop_name_en', 'Madina General Store'),
+            'address' => ShopSetting::get('address', 'দোকান নং ১২, কাওরান বাজার, ঢাকা'),
+            'phone' => ShopSetting::get('phone', '01712345678'),
+            'print_time' => now()->format('d M, Y h:i A'),
+        ];
     }
 
     public function updateStatus(Request $request, PurchaseOrder $order)

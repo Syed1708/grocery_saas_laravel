@@ -66,17 +66,29 @@ class ReportController extends Controller
         $bkashSales = (float) (clone $salesQuery)->where('payment_method', 'bkash')->sum('paid_amount');
         $nagadSales = (float) (clone $salesQuery)->whereIn('payment_method', ['nagad', 'rocket'])->sum('paid_amount');
         $bankSales = (float) (clone $salesQuery)->where('payment_method', 'bank')->sum('paid_amount');
+        $cardSales = (float) (clone $salesQuery)->where('payment_method', 'card')->sum('paid_amount');
         $mixedSales = (float) (clone $salesQuery)->where('payment_method', 'mixed')->sum('paid_amount');
         $dueSales = (float) (clone $salesQuery)->sum('due_amount');
         $totalSales = (float) (clone $salesQuery)->sum('grand_total');
 
-        // Total Cash from sales (cash + direct cash portion)
-        $totalSalesCash = $cashSales + $mixedSales;
+        /*
+         * Money actually received from sales in this period, whichever channel
+         * it arrived through. Only paid_amount is counted, so credit ("due")
+         * sales contribute nothing until the customer actually pays.
+         *
+         * This must be measured across every method, not just cash. The report
+         * used to count only cash + mixed as receipts while still subtracting
+         * every purchase, expense and salary on the payment side, which made
+         * "In Hand" structurally negative for any shop that takes cards,
+         * bKash or bank transfers.
+         */
+        $salesReceived = (float) (clone $salesQuery)->sum('paid_amount');
+        $otherSales = max(0.0, $salesReceived - ($cashSales + $bkashSales + $nagadSales + $bankSales + $cardSales + $mixedSales));
 
         // 2. Collection & Incomes
         $dueCollection = (float) $this->dateRange(CustomerPayment::query(), 'payment_date', $fromDate, $toDate)->sum('amount');
         $otherIncome = (float) $this->dateRange(OtherIncome::query(), 'income_date', $fromDate, $toDate)->sum('amount');
-        $totalReceipts = $totalSalesCash + $dueCollection + $otherIncome;
+        $totalReceipts = $salesReceived + $dueCollection + $otherIncome;
 
         // 3. Purchases & Payments
         $purchasesQuery = $this->dateRange(Purchase::query(), 'purchase_date', $fromDate, $toDate);
@@ -85,35 +97,35 @@ class ReportController extends Controller
         $duePaid = (float) $this->dateRange(SupplierPayment::query(), 'payment_date', $fromDate, $toDate)->sum('amount');
         $expense = (float) $this->dateRange(Expense::query(), 'expense_date', $fromDate, $toDate)->sum('amount');
 
-        // Salary / Payroll check (Auto-detects column name)
-        $salaryExpense = 0.00;
+        /*
+         * Salary expense.
+         *
+         * Two traps here, both fixed:
+         *
+         * 1. The business date is salary_date. An earlier version fell back to
+         *    payrolls.created_at whenever salary_date was not in its candidate
+         *    list, so a bulk-imported payroll history (all rows created in the
+         *    same instant) was charged in full to whatever single day the
+         *    report happened to cover — turning "today" into millions of taka
+         *    of negative cash.
+         * 2. It queried DB::table('payrolls'), which bypasses the BranchScope
+         *    global scope, so one branch's report subtracted every branch's
+         *    payroll. Using the model keeps it branch-isolated.
+         */
+        $salaryExpense = 0.0;
         if (Schema::hasTable('payrolls')) {
-            $payrollColumns = ['net_paid', 'net_salary', 'paid_amount', 'amount', 'total_paid', 'salary_amount', 'net_pay'];
-            $payrollCol = null;
-            foreach ($payrollColumns as $col) {
-                if (Schema::hasColumn('payrolls', $col)) {
-                    $payrollCol = $col;
-                    break;
-                }
-            }
+            $payrollCol = collect(['net_salary', 'net_paid', 'paid_amount', 'amount', 'total_paid', 'salary_amount', 'net_pay'])
+                ->first(fn (string $col) => Schema::hasColumn('payrolls', $col));
 
             if ($payrollCol) {
-                $dateCol = Schema::hasColumn('payrolls', 'payment_date')
-                    ? 'payment_date'
-                    : (Schema::hasColumn('payrolls', 'paid_at') ? 'paid_at' : 'created_at');
+                $dateCol = collect(['salary_date', 'payment_date', 'paid_at', 'created_at'])
+                    ->first(fn (string $col) => Schema::hasColumn('payrolls', $col));
 
-                $salaryQuery = DB::table('payrolls');
-                if ($dateCol === 'created_at') {
-                    $salaryQuery->whereBetween('created_at', [$fromDate.' 00:00:00', $toDate.' 23:59:59']);
-                } else {
-                    $salaryQuery->whereDate($dateCol, '>=', $fromDate)->whereDate($dateCol, '<=', $toDate);
-                }
-
-                $salaryExpense += (float) $salaryQuery->sum($payrollCol);
+                $salaryExpense = (float) $this->dateRange(Payroll::query(), $dateCol, $fromDate, $toDate)->sum($payrollCol);
             }
         }
 
-        // 4. Total In Hand Calculation
+        // 4. Net cash movement for the period
         $totalPayments = $paidPurchase + $duePaid + $expense + $salaryExpense;
         $totalInHand = $totalReceipts - $totalPayments;
 
@@ -122,7 +134,13 @@ class ReportController extends Controller
                 "balance-report_{$fromDate}_to_{$toDate}",
                 ['Section', 'Line', 'Amount (BDT)'],
                 [
-                    ['Receipts', 'Cash Sales', round($totalSalesCash, 2)],
+                    ['Receipts', 'Cash Sales', round($cashSales, 2)],
+                    ['Receipts', 'bKash Sales', round($bkashSales, 2)],
+                    ['Receipts', 'Nagad / Rocket Sales', round($nagadSales, 2)],
+                    ['Receipts', 'Bank Sales', round($bankSales, 2)],
+                    ['Receipts', 'Card Sales', round($cardSales, 2)],
+                    ['Receipts', 'Mixed Sales', round($mixedSales, 2)],
+                    ['Receipts', 'Other Sales', round($otherSales, 2)],
                     ['Receipts', 'Due Collection', round($dueCollection, 2)],
                     ['Receipts', 'Other Income', round($otherIncome, 2)],
                     ['Receipts', 'Total Receipts', round($totalReceipts, 2)],
@@ -131,7 +149,7 @@ class ReportController extends Controller
                     ['Payments', 'Expenses', round($expense, 2)],
                     ['Payments', 'Payroll', round($salaryExpense, 2)],
                     ['Payments', 'Total Payments', round($totalPayments, 2)],
-                    ['Balance', 'Cash In Hand', round($totalInHand, 2)],
+                    ['Balance', 'Net Cash Movement', round($totalInHand, 2)],
                     ['Sales', 'Total Sales', round($totalSales, 2)],
                     ['Sales', 'Outstanding Due', round($dueSales, 2)],
                 ]
@@ -140,6 +158,7 @@ class ReportController extends Controller
 
         return view('reports.balance', compact(
             'fromDate', 'toDate', 'shop', 'cashSales', 'bkashSales', 'nagadSales', 'bankSales',
+            'cardSales', 'mixedSales', 'otherSales', 'salesReceived',
             'dueSales', 'totalSales', 'dueCollection', 'otherIncome', 'totalReceipts',
             'paidPurchase', 'duePurchase', 'duePaid', 'expense', 'salaryExpense',
             'totalPayments', 'totalInHand'

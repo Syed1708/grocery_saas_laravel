@@ -76,6 +76,24 @@
                         <td>ব্যাংক কার্ড / ট্রান্সফার বিক্রয় (Bank Sales)</td>
                         <td style="text-align: right; font-family: monospace; font-weight: 600;">৳{{ number_format($bankSales, 2) }}</td>
                     </tr>
+                    @if($cardSales > 0)
+                    <tr>
+                        <td>কার্ড বিক্রয় (Card Sales)</td>
+                        <td style="text-align: right; font-family: monospace; font-weight: 600;">৳{{ number_format($cardSales, 2) }}</td>
+                    </tr>
+                    @endif
+                    @if($mixedSales > 0)
+                    <tr>
+                        <td>মিশ্র / স্প্লিট বিক্রয় (Mixed Sales)</td>
+                        <td style="text-align: right; font-family: monospace; font-weight: 600;">৳{{ number_format($mixedSales, 2) }}</td>
+                    </tr>
+                    @endif
+                    @if($otherSales > 0)
+                    <tr>
+                        <td>অন্যান্য মাধ্যম (Other Methods)</td>
+                        <td style="text-align: right; font-family: monospace; font-weight: 600;">৳{{ number_format($otherSales, 2) }}</td>
+                    </tr>
+                    @endif
                     <tr>
                         <td style="color: #b91c1c;">বাকি বিক্রয় (Due Sales)</td>
                         <td style="text-align: right; font-family: monospace; font-weight: 600; color: #b91c1c;">৳{{ number_format($dueSales, 2) }}</td>
@@ -144,13 +162,16 @@
                 </tbody>
             </table>
 
-            <!-- Grand In-Hand Summary Card -->
+            <!-- Net movement summary card -->
             <div style="border: 2px solid #000; background: var(--muted, rgba(148, 163, 184, 0.05)); padding: 12px; border-radius: 6px; margin-top: 16px;">
                 <div style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase;">
-                    হিসাব সূত্র: Total In Hand = Total Receipts - Paid Purchase - Due Paid - Expense - Salary
+                    Formula: Net Cash Movement = Total Receipts − Paid Purchase − Due Paid − Expense − Salary
+                </div>
+                <div style="font-size: 0.7rem; color: #64748b; margin-top: 2px;">
+                    Receipts include every payment channel (cash, bKash, Nagad, bank, card) received in this period.
                 </div>
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 8px;">
-                    <strong style="font-size: 1.1rem;">হাতে নগদ স্থিতি (Total In Hand):</strong>
+                    <strong style="font-size: 1.1rem;">নিট নগদ প্রবাহ (Net Cash Movement):</strong>
                     <strong style="font-size: 1.4rem; font-family: monospace; color: {{ $totalInHand >= 0 ? '#15803d' : '#b91c1c' }};">
                         ৳{{ number_format($totalInHand, 2) }}
                     </strong>

@@ -422,6 +422,21 @@ nothing in production. Always confirm with `EXPLAIN` on the real driver.
 
 ## 12c. End-date and scope traps (recap)
 
+- **Never guess a date column from a candidate list.** Prefer the real column; only fall
+  back when the schema genuinely varies. `ReportController::balanceReport()` used to probe
+  `payment_date → paid_at → created_at` for payroll, so when the real column was
+  `salary_date` it silently summed by `created_at`. A bulk-imported payroll history (all
+  rows written in one instant) then landed entirely inside a single day's report, showing
+  `৳-6,039,453.15` as "cash in hand" on a day that actually made `৳63,968.82`. Put
+  `salary_date` first in the list and keep `created_at` last.
+- **Compare like with like across a report.** A balance sheet that counts only **cash**
+  receipts while subtracting **every** purchase, expense and salary shows a structural
+  deficit for any shop that takes cards, bKash or bank transfers. Receipts must sum the
+  same payment channels the payments side already subtracts.
+- **`DB::table()` bypasses `BranchScope`.** Any aggregate inside a branch-scoped report
+  must go through the model (`Payroll::query()`), not the query builder, or it adds up
+  every branch's rows.
+
 ## 13. Verification
 
 ```bash

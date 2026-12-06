@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\Partner;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -848,6 +849,19 @@ class BigDataSeeder extends Seeder
         }
         foreach (array_chunk($rationItemRows, 1000) as $chunk) {
             DB::table('partner_ration_items')->insert($chunk);
+        }
+
+        // The rows above were inserted in bulk, bypassing the model, so the
+        // cached partners.current_balance still holds the seeded opening value
+        // and would contradict the movement history on the ledger screen and
+        // on the printed statement. Recompute it with the same formula the
+        // controller uses.
+        foreach ($partnerIds as $partnerId) {
+            $partner = Partner::find($partnerId);
+
+            if ($partner) {
+                $partner->recalculateBalance();
+            }
         }
     }
 

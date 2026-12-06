@@ -12,6 +12,7 @@ use App\Models\PartnerRationItem;
 use App\Models\PartnerTransaction;
 use App\Models\Product;
 use App\Models\ProductStock;
+use App\Models\ShopSetting;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -334,6 +335,83 @@ class PartnerLedgerController extends Controller
         });
 
         return back()->with('success', 'রেশন মুছে স্টক ফেরত দেওয়া হয়েছে!');
+    }
+
+    /**
+     * Printable voucher for a single partner movement (drawing, injection,
+     * household bill, profit distribution).
+     */
+    public function voucher(PartnerTransaction $transaction)
+    {
+        $transaction->load(['partner', 'account', 'branch']);
+
+        return view('partners.voucher', [
+            'transaction' => $transaction,
+            'partner' => $transaction->partner,
+            'shop' => $this->shopInfo(),
+        ]);
+    }
+
+    /**
+     * Printable invoice for a single home-grocery ration.
+     */
+    public function rationInvoice(PartnerRation $ration)
+    {
+        $ration->load(['partner', 'items.product.unit', 'branch']);
+
+        return view('partners.ration', [
+            'ration' => $ration,
+            'partner' => $ration->partner,
+            'shop' => $this->shopInfo(),
+        ]);
+    }
+
+    /**
+     * Printable statement covering every movement and ration for one partner.
+     */
+    public function statement(Partner $partner)
+    {
+        $transactions = $partner->transactions()
+            ->with('account')
+            ->orderBy('transaction_date')
+            ->orderBy('id')
+            ->get();
+
+        $rations = $partner->rations()
+            ->with('items.product.unit')
+            ->orderBy('ration_date')
+            ->orderBy('id')
+            ->get();
+
+        $totalInjected = (float) $transactions->where('type', 'capital_injection')->sum('amount');
+        $totalDrawn = (float) $transactions->where('type', '!=', 'capital_injection')->sum('amount');
+        $totalRations = (float) $rations->sum('total_cost');
+
+        return view('partners.statement', [
+            'partner' => $partner,
+            'transactions' => $transactions,
+            'rations' => $rations,
+            'totalInjected' => $totalInjected,
+            'totalDrawn' => $totalDrawn,
+            'totalRations' => $totalRations,
+            'shop' => $this->shopInfo(),
+        ]);
+    }
+
+    /**
+     * Shop identity for printable documents.
+     *
+     * @return array<string, string>
+     */
+    private function shopInfo(): array
+    {
+        return [
+            'name' => ShopSetting::get('shop_name', 'মেসার্স মদিনা জেনারেল স্টোর'),
+            'name_en' => ShopSetting::get('shop_name_en', 'Madina General Store'),
+            'address' => ShopSetting::get('address', 'দোকান নং ১২, কাওরান বাজার, ঢাকা'),
+            'phone' => ShopSetting::get('phone', '01712345678'),
+            'print_time' => now()->format('d M, Y h:i A'),
+        ];
     }
 
     private function activeBranchId(): ?int

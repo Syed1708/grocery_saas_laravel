@@ -216,6 +216,11 @@ Route::middleware(['auth'])->group(function () {
     Route::delete('/partners/transactions/{transaction}', [PartnerLedgerController::class, 'destroyTransaction'])->name('partners.transactions.destroy');
     Route::delete('/partners/rations/{ration}', [PartnerLedgerController::class, 'destroyRation'])->name('partners.rations.destroy');
 
+    // Printable documents. Literal prefixes must come before /partners/{partner}.
+    Route::get('/partners/transactions/{transaction}/voucher', [PartnerLedgerController::class, 'voucher'])->name('partners.transactions.voucher');
+    Route::get('/partners/rations/{ration}/invoice', [PartnerLedgerController::class, 'rationInvoice'])->name('partners.rations.invoice');
+    Route::get('/partners/{partner}/statement', [PartnerLedgerController::class, 'statement'])->name('partners.statement');
+
     Route::get('/partners/{partner}', [PartnerLedgerController::class, 'show'])->name('partners.show');
     Route::get('/partners/{partner}/edit', [PartnerLedgerController::class, 'edit'])->name('partners.edit');
     Route::put('/partners/{partner}', [PartnerLedgerController::class, 'update'])->name('partners.update');

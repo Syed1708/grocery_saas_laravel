@@ -11,7 +11,9 @@
 @endsection
 
 @section('content')
-    <div class="page-header">
+    @include('reports.partials.print-styles')
+
+    <div class="page-header no-print">
         <div class="page-header-row">
             <div>
                 <h1 class="page-title">Purchase Chalan #{{ $purchase->chalan_no }}</h1>
@@ -22,13 +24,13 @@
                 <a href="{{ route('purchases.edit', ['purchase' => $purchase->id]) }}" class="btn btn-secondary">
                     ✏️ Edit Chalan
                 </a>
-                <button onclick="window.print()" class="btn btn-primary">🖨️ Print Voucher</button>
+                <button onclick="window.print()" class="btn btn-primary">🖨️ Print / Save as PDF</button>
                 <a href="{{ route('purchases.index') }}" class="btn btn-secondary">← Back to Purchases</a>
             </div>
         </div>
     </div>
 
-    <div class="card" style="max-width: 850px; margin: 0 auto; border-radius: 8px;">
+    <div id="printable-report" class="card" style="max-width: 850px; margin: 0 auto; border-radius: 8px;">
         <div class="card-body" style="padding: 1.5rem;">
 
             <!-- Voucher Top -->
@@ -185,6 +187,7 @@
                 </div>
             </div>
 
+            @include('reports.partials.footer')
         </div>
     </div>
 @endsection

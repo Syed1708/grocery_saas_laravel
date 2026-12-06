@@ -17,7 +17,8 @@
             <h1 class="page-title">{{ $partner->name }} — Ledger (খতিয়ান)</h1>
             <p class="page-description">{{ ucfirst($partner->relationship) }} · Equity {{ number_format($partner->equity_percent, 2) }}% · Monthly allowance ৳{{ number_format($partner->monthly_allowance, 2) }}</p>
         </div>
-        <div style="display: flex; gap: 0.5rem;">
+        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+            <a href="{{ route('partners.statement', $partner) }}" target="_blank" class="btn btn-primary">🖨️ Statement PDF</a>
             <a href="{{ route('partners.edit', $partner) }}" class="btn btn-secondary">Edit</a>
             <a href="{{ route('partners.index') }}" class="btn btn-secondary">← Back</a>
         </div>
@@ -151,11 +152,16 @@
                         {{ $t->isInflow() ? '+' : '−' }}৳{{ number_format($t->amount, 2) }}
                     </td>
                     <td style="text-align: right;">
-                        <form action="{{ route('partners.transactions.destroy', $t) }}" method="POST" onsubmit="return confirm('লেনদেন মুছে ফেলবেন? অ্যাকাউন্ট ব্যালেন্সও ফিরিয়ে নেওয়া হবে।');">
-                            @csrf
-                            @method('DELETE')
-                            <button type="submit" class="btn btn-danger" style="padding: 2px 8px; font-size: 11px;">Delete</button>
-                        </form>
+                        <div style="display: inline-flex; gap: 4px; justify-content: flex-end;">
+                            <a href="{{ route('partners.transactions.voucher', $t) }}" target="_blank"
+                               class="btn btn-secondary" style="padding: 2px 8px; font-size: 11px;"
+                               title="Print voucher PDF">🖨️ PDF</a>
+                            <form action="{{ route('partners.transactions.destroy', $t) }}" method="POST" onsubmit="return confirm('লেনদেন মুছে ফেলবেন? অ্যাকাউন্ট ব্যালেন্সও ফিরিয়ে নেওয়া হবে।');" style="margin: 0;">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="btn btn-danger" style="padding: 2px 8px; font-size: 11px;">Delete</button>
+                            </form>
+                        </div>
                     </td>
                 </tr>
                 @empty
@@ -192,11 +198,16 @@
                     </td>
                     <td style="text-align: right; font-weight: 700;">৳{{ number_format($r->total_cost, 2) }}</td>
                     <td style="text-align: right;">
-                        <form action="{{ route('partners.rations.destroy', $r) }}" method="POST" onsubmit="return confirm('রেশন মুছে স্টক ফেরত দেবেন?');">
-                            @csrf
-                            @method('DELETE')
-                            <button type="submit" class="btn btn-danger" style="padding: 2px 8px; font-size: 11px;">Delete</button>
-                        </form>
+                        <div style="display: inline-flex; gap: 4px; justify-content: flex-end;">
+                            <a href="{{ route('partners.rations.invoice', $r) }}" target="_blank"
+                               class="btn btn-secondary" style="padding: 2px 8px; font-size: 11px;"
+                               title="Print ration invoice PDF">🖨️ PDF</a>
+                            <form action="{{ route('partners.rations.destroy', $r) }}" method="POST" onsubmit="return confirm('রেশন মুছে স্টক ফেরত দেবেন?');" style="margin: 0;">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="btn btn-danger" style="padding: 2px 8px; font-size: 11px;">Delete</button>
+                            </form>
+                        </div>
                     </td>
                 </tr>
                 @empty

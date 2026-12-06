@@ -258,6 +258,68 @@ if ($request->input('export') === 'csv') {
 **Export the whole filtered set with a separate un-paginated query** — never just the page.
 Blade button: `<a href="{{ request()->fullUrlWithQuery(['export' => 'csv']) }}" class="btn btn-secondary">⬇ CSV</a>`.
 
+## 11b. Print / PDF documents
+
+Two document shapes. Pick by whether the page needs the admin chrome.
+
+**A. Record or report page that lives inside the app** — print it in place.
+
+```blade
+@include('reports.partials.print-styles')          {{-- once, at top of content --}}
+
+<div class="page-header no-print">… buttons …</div>
+
+<div id="printable-report" class="card">           {{-- exactly one per page --}}
+    @include('reports.partials.header', ['reportTitle' => 'Sales Report'])
+    … body …
+    @include('reports.partials.footer')            {{-- signature block + footer --}}
+</div>
+```
+
+`print-styles` hides everything except `#printable-report`. That id is the contract:
+a view with a `window.print()` button and no `#printable-report` prints the sidebar,
+breadcrumbs and buttons along with the document.
+
+**B. Single-record document** — a bare HTML page (`<!DOCTYPE html>`, no `@extends`).
+Partner voucher/invoice/statement, thermal receipt, payslip and barcode sheet use this.
+Share `resources/views/<module>/partials/doc-styles.blade.php`; wrap the body in `.doc`.
+
+### Colour rule — the dark-mode trap
+
+**Never colour printable text with a theme variable.** The admin theme sets
+`--foreground` to a near-white `oklch(0.985 0 0)` in dark mode, so a printed document
+that inherits it is **white text on white paper**. This shipped once in
+`reports/partials/header.blade.php` (every report header was invisible in dark mode).
+
+- Theme-var colours are fine on screen; a bare document has no theme at all, so `var(--x)`
+  resolves to nothing there.
+- Inside `#printable-report`, `print-styles` forces `color: #000000 !important` on the
+  element and every descendant. `!important` in a stylesheet beats a non-important inline
+  `style="color: var(--foreground)"`, which is why the override is broad rather than a list
+  of tag names.
+- Shared header/footer partials use **literal** colours (`#0f172a`, `#475569`) so they are
+  correct in both modes without relying on the override.
+
+### Print buttons
+
+- Inside the app: `<button onclick="window.print()" class="btn btn-primary">🖨️ Print / Save as PDF</button>`
+  on the `.page-header.no-print` row.
+- Single-record documents: a `.doc-toolbar` with *Back* + *Print / Save as PDF*, hidden by
+  `@media print`.
+- List pages: put the PDF link beside Delete as a small button, `target="_blank"`, so the
+  user keeps the ledger open:
+  `<a href="{{ route('partners.transactions.voucher', $t) }}" target="_blank" class="btn btn-secondary" style="padding: 2px 8px; font-size: 11px;">🖨️ PDF</a>`
+
+### Route ordering
+
+Printable routes take a literal suffix on a record (`/partners/transactions/{t}/voucher`,
+`/partners/rations/{r}/invoice`) or a sub-path on a resource (`/partners/{p}/statement`).
+Register them **before** the bare `/partners/{partner}` wildcard, or it swallows them.
+
+`tests/Feature/PrintDocumentGuardTest.php` enforces all of this statically: every printing
+view must use the shared stylesheet or be a bare document, must expose `#printable-report`,
+and bare documents must not reference theme variables.
+
 ## 12. Reference parity table
 
 `grocery-pos-saas` (Prisma) → this app (Eloquent):

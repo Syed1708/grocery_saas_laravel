@@ -11,7 +11,9 @@
 @endsection
 
 @section('content')
-<div class="page-header">
+@include('reports.partials.print-styles')
+
+<div class="page-header no-print">
     <div class="page-header-row">
         <div>
             <h1 class="page-title">Quotation #{{ $quotation->quotation_no }}</h1>
@@ -32,7 +34,7 @@
     </div>
 </div>
 
-<div class="card" style="max-width: 800px; margin: 0 auto;">
+<div id="printable-report" class="card" style="max-width: 800px; margin: 0 auto;">
     <div class="card-body" style="padding: 2rem;">
         
         <div style="display: flex; justify-content: space-between; border-bottom: 2px solid var(--border); padding-bottom: 1.25rem; margin-bottom: 1.25rem;">
@@ -98,6 +100,7 @@
             </div>
         </div>
 
+        @include('reports.partials.footer')
     </div>
 </div>
 @endsection

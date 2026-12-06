@@ -299,9 +299,16 @@ the POS page was firing **2 queries per product** inline.
 ### Measured at real volume
 
 `php artisan db:seed --class=BigDataSeeder` produces a full-scale dataset
-(36,500 sales / 127,774 sale items / 1,000 products / 2,000 customers, two
-years of history, every module populated). Run it on a **scratch database**,
-never your dev DB — it is additive and slow to undo.
+(36,500 sales / ~128,000 sale items / 1,000 products / 2,000 customers, two
+years of history, every module populated).
+
+**It requires an empty database.** It writes fixed codes (`SEC-1`,
+`SKU-000001`, `INV-0000001`) so on a database that already holds data it
+collides on unique keys and dies halfway, leaving a partial dataset. The
+seeder detects existing rows and refuses before writing anything. Use a
+scratch schema (create it, migrate, seed, then drop it) or
+`migrate:fresh --seed=BigDataSeeder` if you mean to wipe.
+
 
 Numbers from MySQL 8 at that volume (365-day report range):
 

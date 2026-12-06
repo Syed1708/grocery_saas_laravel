@@ -4,6 +4,8 @@ namespace Database\Seeders;
 
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use RuntimeException;
 
 /**
  * Large, realistic-volume dataset for load testing every module.
@@ -12,11 +14,29 @@ use Illuminate\Support\Facades\DB;
  *
  *     php artisan db:seed --class=BigDataSeeder
  *
+ * REQUIRES AN EMPTY DATABASE. It writes fixed codes (SEC-1, SKU-000001,
+ * INV-0000001) so running it against a database that already holds data
+ * collides on unique keys and dies halfway, leaving a partial dataset behind.
+ * The seeder detects that and refuses before writing anything.
+ *
+ * Correct way to use it:
+ *
+ *     mysql -e 'CREATE DATABASE grocery_shop_bench'
+ *     # point DB_DATABASE at grocery_shop_bench
+ *     php artisan migrate --force
+ *     php artisan db:seed --class=BigDataSeeder
+ *
+ * Or, if you intend to wipe the current database:
+ *
+ *     php artisan migrate:fresh --seed=BigDataSeeder
+ *
+ * Never run it against a database with real shop data.
+ *
  * Tune the SCALE constant to multiply every volume at once.
  *
  * Data shape (at SCALE = 1):
- *   ~2 years of sales, 50 invoices/day across 3 branches
- *   ~36,500 sales, ~110,000 sale items, 1,000 products, 2,000 customers
+ *   ~2 years of sales, 50 invoices/day
+ *   ~36,500 sales, ~128,000 sale items, 1,000 products, 2,000 customers
  *   full purchasing, expenses, payroll, accounts, family ledger, inventory
  */
 class BigDataSeeder extends Seeder
@@ -40,8 +60,72 @@ class BigDataSeeder extends Seeder
 
     private int $chalanSeq = 0;
 
+    /**
+     * Tables the seeder writes with fixed, non-unique-safe codes. If any of
+     * them already holds rows, this seeder would collide and leave a partial
+     * dataset, so it refuses instead.
+     */
+    private const OWNED_TABLES = [
+        'products',
+        'product_sections',
+        'categories',
+        'brands',
+        'sales',
+        'customers',
+        'suppliers',
+        'expenses',
+    ];
+
+    private function guardAgainstExistingData(): void
+    {
+        // Escape hatch for operators who really do want to add to existing data.
+        if (in_array('--force', $_SERVER['argv'] ?? [], true)) {
+            $this->command->warn('--force given: seeding into a database that already has data. Codes may collide.');
+
+            return;
+        }
+
+        $existing = [];
+
+        foreach (self::OWNED_TABLES as $table) {
+            if (! Schema::hasTable($table)) {
+                continue;
+            }
+
+            $count = DB::table($table)->count();
+
+            if ($count > 0) {
+                $existing[$table] = $count;
+            }
+        }
+
+        if ($existing === []) {
+            return;
+        }
+
+        $detail = collect($existing)
+            ->map(fn ($n, $t) => "{$t} ({$n})")
+            ->implode(', ');
+
+        throw new RuntimeException(
+            "BigDataSeeder needs an empty database, but these tables already hold rows: {$detail}.\n"
+            ."It writes fixed codes (SEC-1, SKU-000001, INV-0000001) that would collide and leave a partial dataset.\n\n"
+            ."Use a throwaway database instead:\n"
+            ."  1. create a scratch schema and point DB_DATABASE at it\n"
+            ."  2. php artisan migrate --force\n"
+            ."  3. php artisan db:seed --class=BigDataSeeder\n\n"
+            .'To wipe and reseed THIS database instead: php artisan migrate:fresh --seed'
+        );
+    }
+
     public function run(): void
     {
+        // This seeder is additive and assumes it owns the dataset it writes.
+        // On a database that already holds data the fixed codes below
+        // (SEC-1, SKU-000001, INV-0000001…) collide with existing rows and the
+        // run dies halfway, leaving a partial dataset behind. Refuse up front.
+        $this->guardAgainstExistingData();
+
         // Base data the app cannot function without.
         $this->call([
             Module1Seeder::class, // roles, privileges, branches, users, licence

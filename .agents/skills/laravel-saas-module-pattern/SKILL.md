@@ -296,6 +296,38 @@ The app is server-rendered Blade, so page weight is what feels slow — not PHP.
 Measured on this project: config caching changed request time by ~0.05 ms, while
 the POS page was firing **2 queries per product** inline.
 
+### Measured at real volume
+
+`php artisan db:seed --class=BigDataSeeder` produces a full-scale dataset
+(36,500 sales / 127,774 sale items / 1,000 products / 2,000 customers, two
+years of history, every module populated). Run it on a **scratch database**,
+never your dev DB — it is additive and slow to undo.
+
+Numbers from MySQL 8 at that volume (365-day report range):
+
+| Screen | Time |
+|---|---|
+| Sales / customers / products / purchases / expenses lists | 9–18 ms |
+| Sales report (paginate + 3 aggregates) | 18–98 ms |
+| Stock report (join + paginate 50) | 7 ms |
+| Customer khata | 1 ms |
+| Z-closing recompute | 48 ms |
+| POS catalog (1,000 products) | 77 ms |
+| **P&L COGS** | **~340 ms** |
+| **Daily product profit (group by)** | **~490 ms** |
+
+The two slow ones are aggregate scans over ~128k sale-item rows. `EXPLAIN`
+confirms they already use `sales_sale_date_idx` (range) and
+`sale_items_sale_id_foreign` (ref) — the cost is the row count, not a missing
+index. A join rewrite measured within noise of `whereHas`, so do not "optimise"
+that by chaining the query shape; cache or pre-aggregate instead.
+
+**Do not benchmark on SQLite.** SQLite reports `SCAN sale_items` because it has
+no index on `sale_items.sale_id`; MySQL creates one automatically for the
+foreign key. Optimising against the SQLite plan leads to changes that help
+nothing in production. Always confirm with `EXPLAIN` on the real driver.
+
+
 - **`Product::currentStock()`** reads the eager-loaded `stocks` relation when present.
   Always eager-load a branch-scoped relation so the grid does not query per row:
 

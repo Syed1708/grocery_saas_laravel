@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class OwnerTransaction extends Model
 {
-    use HasFactory, BelongsToBranch;
+    use BelongsToBranch, HasFactory;
 
     protected $fillable = [
         'branch_id',
@@ -23,7 +23,7 @@ class OwnerTransaction extends Model
 
     protected $casts = [
         'transaction_date' => 'date',
-        'amount'           => 'decimal:2',
+        'amount' => 'decimal:2',
     ];
 
     public function scopeCapital($query)

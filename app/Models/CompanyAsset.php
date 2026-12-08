@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class CompanyAsset extends Model
 {
-    use HasFactory, BelongsToBranch;
+    use BelongsToBranch, HasFactory;
 
     protected $fillable = [
         'branch_id',
@@ -28,12 +28,13 @@ class CompanyAsset extends Model
         'current_value' => 'decimal:2',
     ];
 
-        /**
+    /**
      * Generate the next unique asset code globally (Never collides!)
      */
     public static function generateNextCode(): string
     {
         $maxId = static::withoutGlobalScopes()->max('id') ?? 0;
-        return 'AST-' . str_pad($maxId + 1, 4, '0', STR_PAD_LEFT);
+
+        return 'AST-'.str_pad($maxId + 1, 4, '0', STR_PAD_LEFT);
     }
 }

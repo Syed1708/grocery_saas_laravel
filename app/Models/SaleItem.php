@@ -22,11 +22,11 @@ class SaleItem extends Model
     ];
 
     protected $casts = [
-        'quantity'      => 'decimal:2',
-        'unit_price'    => 'decimal:2',
+        'quantity' => 'decimal:2',
+        'unit_price' => 'decimal:2',
         'purchase_cost' => 'decimal:2',
-        'discount'      => 'decimal:2',
-        'line_total'    => 'decimal:2',
+        'discount' => 'decimal:2',
+        'line_total' => 'decimal:2',
     ];
 
     public function sale(): BelongsTo

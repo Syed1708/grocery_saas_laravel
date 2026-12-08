@@ -19,7 +19,9 @@ class BarcodeHelper
         ];
 
         $clean = strtoupper(preg_replace('/[^0-9A-Z\-]/', '', $code));
-        if (empty($clean)) $clean = '000000';
+        if (empty($clean)) {
+            $clean = '000000';
+        }
 
         $binary = '11010010000'; // Start code
         for ($i = 0; $i < strlen($clean); $i++) {

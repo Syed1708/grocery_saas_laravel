@@ -10,24 +10,26 @@ class UnitController extends Controller
     public function index()
     {
         $units = Unit::with('baseUnit')->latest()->paginate(15);
+
         return view('units.index', compact('units'));
     }
 
     public function create()
     {
         $baseUnits = Unit::whereNull('base_unit_id')->active()->get();
+
         return view('units.create', compact('baseUnits'));
     }
 
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'name'            => 'required|string|max:100',
-            'short_code'      => 'required|string|max:20|unique:units,short_code',
-            'allow_decimal'   => 'boolean',
-            'base_unit_id'    => 'nullable|exists:units,id',
+            'name' => 'required|string|max:100',
+            'short_code' => 'required|string|max:20|unique:units,short_code',
+            'allow_decimal' => 'boolean',
+            'base_unit_id' => 'nullable|exists:units,id',
             'conversion_rate' => 'nullable|numeric|gt:0',
-            'status'          => 'required|in:active,inactive',
+            'status' => 'required|in:active,inactive',
         ]);
 
         $validated['allow_decimal'] = $request->has('allow_decimal');
@@ -40,18 +42,19 @@ class UnitController extends Controller
     public function edit(Unit $unit)
     {
         $baseUnits = Unit::whereNull('base_unit_id')->where('id', '!=', $unit->id)->active()->get();
+
         return view('units.edit', compact('unit', 'baseUnits'));
     }
 
     public function update(Request $request, Unit $unit)
     {
         $validated = $request->validate([
-            'name'            => 'required|string|max:100',
-            'short_code'      => 'required|string|max:20|unique:units,short_code,' . $unit->id,
-            'allow_decimal'   => 'boolean',
-            'base_unit_id'    => 'nullable|exists:units,id',
+            'name' => 'required|string|max:100',
+            'short_code' => 'required|string|max:20|unique:units,short_code,'.$unit->id,
+            'allow_decimal' => 'boolean',
+            'base_unit_id' => 'nullable|exists:units,id',
             'conversion_rate' => 'nullable|numeric|gt:0',
-            'status'          => 'required|in:active,inactive',
+            'status' => 'required|in:active,inactive',
         ]);
 
         $validated['allow_decimal'] = $request->has('allow_decimal');
@@ -68,6 +71,7 @@ class UnitController extends Controller
         }
 
         $unit->delete();
+
         return redirect()->route('units.index')->with('success', 'একক সফলভাবে মুছে ফেলা হয়েছে!');
     }
 }

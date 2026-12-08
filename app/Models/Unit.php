@@ -21,7 +21,7 @@ class Unit extends Model
     ];
 
     protected $casts = [
-        'allow_decimal'   => 'boolean',
+        'allow_decimal' => 'boolean',
         'conversion_rate' => 'decimal:4',
     ];
 
@@ -40,8 +40,6 @@ class Unit extends Model
         return $query->where('status', 'active');
     }
 
-
-
     // In app/Models/Unit.php
 
     /**
@@ -54,6 +52,7 @@ class Unit extends Model
         if ($this->base_unit_id && $this->conversion_rate) {
             return (float) ($quantity * $this->conversion_rate);
         }
+
         return (float) $quantity;
     }
 
@@ -66,6 +65,7 @@ class Unit extends Model
         if ($this->base_unit_id && $this->conversion_rate && $this->conversion_rate > 0) {
             return (float) ($baseQuantity / $this->conversion_rate);
         }
+
         return (float) $baseQuantity;
     }
 }

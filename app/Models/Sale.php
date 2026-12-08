@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Sale extends Model
 {
-    use HasFactory, BelongsToBranch;
+    use BelongsToBranch, HasFactory;
 
     protected $fillable = [
         'branch_id',
@@ -34,16 +34,16 @@ class Sale extends Model
     ];
 
     protected $casts = [
-        'sale_date'     => 'date',
-        'subtotal'      => 'decimal:2',
-        'discount'      => 'decimal:2',
-        'vat_percent'   => 'decimal:2',
-        'vat_amount'    => 'decimal:2',
-        'grand_total'   => 'decimal:2',
-        'paid_amount'   => 'decimal:2',
-        'due_amount'    => 'decimal:2',
+        'sale_date' => 'date',
+        'subtotal' => 'decimal:2',
+        'discount' => 'decimal:2',
+        'vat_percent' => 'decimal:2',
+        'vat_amount' => 'decimal:2',
+        'grand_total' => 'decimal:2',
+        'paid_amount' => 'decimal:2',
+        'due_amount' => 'decimal:2',
         'change_amount' => 'decimal:2',
-        'is_synced'     => 'boolean',
+        'is_synced' => 'boolean',
     ];
 
     public function customer(): BelongsTo
@@ -71,7 +71,8 @@ class Sale extends Model
      */
     public function grossProfit(): float
     {
-        $cost = $this->items->sum(fn($it) => $it->purchase_cost * $it->quantity);
+        $cost = $this->items->sum(fn ($it) => $it->purchase_cost * $it->quantity);
+
         return (float) ($this->subtotal - $this->discount - $cost);
     }
 }

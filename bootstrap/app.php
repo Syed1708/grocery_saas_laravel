@@ -1,5 +1,8 @@
 <?php
 
+use App\Http\Middleware\CheckModulePrivilege;
+use App\Http\Middleware\EnforceSubscription;
+use App\Http\Middleware\SetActiveBranch;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -12,11 +15,11 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        
+
         $middleware->web(append: [
-            \App\Http\Middleware\EnforceSubscription::class,
-            \App\Http\Middleware\SetActiveBranch::class,
-            \App\Http\Middleware\CheckModulePrivilege::class, // 👈 Protects all custom modules automatically!
+            EnforceSubscription::class,
+            SetActiveBranch::class,
+            CheckModulePrivilege::class, // 👈 Protects all custom modules automatically!
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

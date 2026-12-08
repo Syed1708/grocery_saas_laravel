@@ -15,8 +15,8 @@ class CustomerController extends Controller
             $s = $request->search;
             $query->where(function ($q) use ($s) {
                 $q->where('name', 'like', "%{$s}%")
-                  ->orWhere('phone', 'like', "%{$s}%")
-                  ->orWhere('address', 'like', "%{$s}%");
+                    ->orWhere('phone', 'like', "%{$s}%")
+                    ->orWhere('address', 'like', "%{$s}%");
             });
         }
 
@@ -34,13 +34,13 @@ class CustomerController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'name'         => 'required|string|max:191',
-            'phone'        => 'required|string|max:20|unique:customers,phone',
-            'email'        => 'nullable|email|max:100',
-            'address'      => 'nullable|string',
+            'name' => 'required|string|max:191',
+            'phone' => 'required|string|max:20|unique:customers,phone',
+            'email' => 'nullable|email|max:100',
+            'address' => 'nullable|string',
             'credit_limit' => 'nullable|numeric|min:0',
-            'opening_due'  => 'nullable|numeric|min:0',
-            'status'       => 'required|in:active,inactive',
+            'opening_due' => 'nullable|numeric|min:0',
+            'status' => 'required|in:active,inactive',
         ]);
 
         $validated['credit_limit'] = $validated['credit_limit'] ?? 10000.00;
@@ -60,12 +60,12 @@ class CustomerController extends Controller
     public function update(Request $request, Customer $customer)
     {
         $validated = $request->validate([
-            'name'         => 'required|string|max:191',
-            'phone'        => 'required|string|max:20|unique:customers,phone,' . $customer->id,
-            'email'        => 'nullable|email|max:100',
-            'address'      => 'nullable|string',
+            'name' => 'required|string|max:191',
+            'phone' => 'required|string|max:20|unique:customers,phone,'.$customer->id,
+            'email' => 'nullable|email|max:100',
+            'address' => 'nullable|string',
             'credit_limit' => 'required|numeric|min:0',
-            'status'       => 'required|in:active,inactive',
+            'status' => 'required|in:active,inactive',
         ]);
 
         $customer->update($validated);
@@ -88,6 +88,7 @@ class CustomerController extends Controller
         }
 
         $customer->delete();
+
         return redirect()->route('customers.index')->with('success', 'কাস্টমার মুছে ফেলা হয়েছে!');
     }
 }

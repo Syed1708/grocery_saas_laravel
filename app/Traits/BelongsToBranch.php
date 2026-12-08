@@ -16,7 +16,7 @@ trait BelongsToBranch
 
         // 2. Auto-assign active branch when creating records
         static::creating(function ($model) {
-            if (!$model->branch_id && Auth::hasUser()) {
+            if (! $model->branch_id && Auth::hasUser()) {
                 $activeBranchId = session('active_branch_id') ?? Auth::user()->branch_id;
                 if ($activeBranchId) {
                     $model->branch_id = $activeBranchId;

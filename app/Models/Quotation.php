@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Quotation extends Model
 {
-    use HasFactory, BelongsToBranch;
+    use BelongsToBranch, HasFactory;
 
     protected $fillable = [
         'branch_id',
@@ -27,10 +27,10 @@ class Quotation extends Model
 
     protected $casts = [
         'quotation_date' => 'date',
-        'expiry_date'    => 'date',
-        'subtotal'       => 'decimal:2',
-        'discount'       => 'decimal:2',
-        'grand_total'    => 'decimal:2',
+        'expiry_date' => 'date',
+        'subtotal' => 'decimal:2',
+        'discount' => 'decimal:2',
+        'grand_total' => 'decimal:2',
     ];
 
     public function customer(): BelongsTo

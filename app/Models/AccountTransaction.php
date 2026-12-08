@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class AccountTransaction extends Model
 {
-    use HasFactory, BelongsToBranch;
+    use BelongsToBranch, HasFactory;
 
     protected $fillable = [
         'branch_id',
@@ -28,8 +28,8 @@ class AccountTransaction extends Model
     protected function casts(): array
     {
         return [
-            'amount'           => 'decimal:2',
-            'balance_after'    => 'decimal:2',
+            'amount' => 'decimal:2',
+            'balance_after' => 'decimal:2',
             'transaction_date' => 'date',
         ];
     }

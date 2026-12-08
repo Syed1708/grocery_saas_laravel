@@ -15,9 +15,9 @@ class SupplierController extends Controller
             $s = $request->search;
             $query->where(function ($q) use ($s) {
                 $q->where('name', 'like', "%{$s}%")
-                  ->orWhere('company_name', 'like', "%{$s}%")
-                  ->orWhere('phone', 'like', "%{$s}%")
-                  ->orWhere('contact_person', 'like', "%{$s}%");
+                    ->orWhere('company_name', 'like', "%{$s}%")
+                    ->orWhere('phone', 'like', "%{$s}%")
+                    ->orWhere('contact_person', 'like', "%{$s}%");
             });
         }
 
@@ -35,14 +35,14 @@ class SupplierController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'name'           => 'required|string|max:191',
-            'company_name'   => 'nullable|string|max:191',
-            'phone'          => 'required|string|max:20|unique:suppliers,phone',
-            'email'          => 'nullable|email|max:100',
-            'address'        => 'nullable|string',
+            'name' => 'required|string|max:191',
+            'company_name' => 'nullable|string|max:191',
+            'phone' => 'required|string|max:20|unique:suppliers,phone',
+            'email' => 'nullable|email|max:100',
+            'address' => 'nullable|string',
             'contact_person' => 'nullable|string|max:100',
-            'opening_due'    => 'nullable|numeric|min:0',
-            'status'         => 'required|in:active,inactive',
+            'opening_due' => 'nullable|numeric|min:0',
+            'status' => 'required|in:active,inactive',
         ]);
 
         $validated['opening_due'] = $validated['opening_due'] ?? 0.00;
@@ -61,13 +61,13 @@ class SupplierController extends Controller
     public function update(Request $request, Supplier $supplier)
     {
         $validated = $request->validate([
-            'name'           => 'required|string|max:191',
-            'company_name'   => 'nullable|string|max:191',
-            'phone'          => 'required|string|max:20|unique:suppliers,phone,' . $supplier->id,
-            'email'          => 'nullable|email|max:100',
-            'address'        => 'nullable|string',
+            'name' => 'required|string|max:191',
+            'company_name' => 'nullable|string|max:191',
+            'phone' => 'required|string|max:20|unique:suppliers,phone,'.$supplier->id,
+            'email' => 'nullable|email|max:100',
+            'address' => 'nullable|string',
             'contact_person' => 'nullable|string|max:100',
-            'status'         => 'required|in:active,inactive',
+            'status' => 'required|in:active,inactive',
         ]);
 
         $supplier->update($validated);
@@ -90,6 +90,7 @@ class SupplierController extends Controller
         }
 
         $supplier->delete();
+
         return redirect()->route('suppliers.index')->with('success', 'মহাজন মুছে ফেলা হয়েছে!');
     }
 }

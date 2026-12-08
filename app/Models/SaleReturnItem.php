@@ -20,7 +20,7 @@ class SaleReturnItem extends Model
     ];
 
     protected $casts = [
-        'quantity'     => 'decimal:2',
+        'quantity' => 'decimal:2',
         'refund_price' => 'decimal:2',
     ];
 

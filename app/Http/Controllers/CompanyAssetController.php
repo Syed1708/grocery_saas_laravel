@@ -21,21 +21,22 @@ class CompanyAssetController extends Controller
     {
         $branches = Branch::active()->get();
         $nextCode = CompanyAsset::generateNextCode(); // 👈 Uses global max ID
+
         return view('assets.create', compact('branches', 'nextCode'));
     }
 
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'branch_id'     => 'nullable|exists:branches,id',
-            'name'          => 'required|string|max:191',
-            'asset_code'    => 'required|string|max:50|unique:company_assets,asset_code',
+            'branch_id' => 'nullable|exists:branches,id',
+            'name' => 'required|string|max:191',
+            'asset_code' => 'required|string|max:50|unique:company_assets,asset_code',
             'serial_number' => 'nullable|string|max:100',
             'purchase_date' => 'required|date',
             'purchase_cost' => 'required|numeric|min:0',
             'current_value' => 'required|numeric|min:0',
-            'condition'     => 'required|in:good,maintenance,damaged,disposed',
-            'notes'         => 'nullable|string',
+            'condition' => 'required|in:good,maintenance,damaged,disposed',
+            'notes' => 'nullable|string',
         ]);
 
         CompanyAsset::create($validated);
@@ -46,21 +47,22 @@ class CompanyAssetController extends Controller
     public function edit(CompanyAsset $asset)
     {
         $branches = Branch::active()->get();
+
         return view('assets.edit', compact('asset', 'branches'));
     }
 
     public function update(Request $request, CompanyAsset $asset)
     {
         $validated = $request->validate([
-            'branch_id'     => 'nullable|exists:branches,id',
-            'name'          => 'required|string|max:191',
-            'asset_code'    => 'required|string|max:50|unique:company_assets,asset_code,' . $asset->id,
+            'branch_id' => 'nullable|exists:branches,id',
+            'name' => 'required|string|max:191',
+            'asset_code' => 'required|string|max:50|unique:company_assets,asset_code,'.$asset->id,
             'serial_number' => 'nullable|string|max:100',
             'purchase_date' => 'required|date',
             'purchase_cost' => 'required|numeric|min:0',
             'current_value' => 'required|numeric|min:0',
-            'condition'     => 'required|in:good,maintenance,damaged,disposed',
-            'notes'         => 'nullable|string',
+            'condition' => 'required|in:good,maintenance,damaged,disposed',
+            'notes' => 'nullable|string',
         ]);
 
         $asset->update($validated);
@@ -71,6 +73,7 @@ class CompanyAssetController extends Controller
     public function destroy(CompanyAsset $asset)
     {
         $asset->delete();
+
         return redirect()->route('assets.index')->with('success', 'স্থায়ী সম্পদ তালিকা থেকে মুছে ফেলা হয়েছে!');
     }
 }

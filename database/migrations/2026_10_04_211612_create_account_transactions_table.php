@@ -15,7 +15,7 @@ return new class extends Migration
             $table->enum('type', [
                 'deposit', 'withdraw', 'transfer_in', 'transfer_out',
                 'sale', 'purchase', 'expense', 'income', 'payroll',
-                'loan_disbursement', 'loan_repayment', 'adjustment'
+                'loan_disbursement', 'loan_repayment', 'adjustment',
             ]);
             $table->decimal('amount', 14, 2);
             $table->decimal('balance_after', 14, 2);

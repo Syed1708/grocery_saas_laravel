@@ -10,6 +10,7 @@ class SubscriptionController extends Controller
     public function expired()
     {
         $license = License::first();
+
         return view('subscription.expired', compact('license'));
     }
 
@@ -36,18 +37,18 @@ class SubscriptionController extends Controller
             'months' => 'required|integer|min:1|max:12',
         ]);
 
-        if (!auth()->user()->isVendor()) {
+        if (! auth()->user()->isVendor()) {
             abort(403, 'Unauthorized action.');
         }
 
         $license = License::first();
         if ($license) {
             $currentExpiry = $license->expires_at->isPast() ? now() : $license->expires_at;
-            $newExpiry = $currentExpiry->addMonths((int)$request->months);
+            $newExpiry = $currentExpiry->addMonths((int) $request->months);
 
             $license->update([
                 'expires_at' => $newExpiry,
-                'status'     => 'active',
+                'status' => 'active',
             ]);
         }
 

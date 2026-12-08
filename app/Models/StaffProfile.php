@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class StaffProfile extends Model
 {
-    use HasFactory, BelongsToBranch;
+    use BelongsToBranch, HasFactory;
 
     protected $fillable = [
         'branch_id',
@@ -30,10 +30,10 @@ class StaffProfile extends Model
     ];
 
     protected $casts = [
-        'joining_date'    => 'date',
-        'basic_salary'    => 'decimal:2',
+        'joining_date' => 'date',
+        'basic_salary' => 'decimal:2',
         'daily_allowance' => 'decimal:2',
-        'overtime_rate'   => 'decimal:2',
+        'overtime_rate' => 'decimal:2',
     ];
 
     public function department(): BelongsTo

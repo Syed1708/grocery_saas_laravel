@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class SalaryAdvance extends Model
 {
-    use HasFactory, BelongsToBranch;
+    use BelongsToBranch, HasFactory;
 
     protected $fillable = [
         'branch_id',
@@ -24,8 +24,8 @@ class SalaryAdvance extends Model
 
     protected $casts = [
         'advance_date' => 'date',
-        'amount'       => 'decimal:2',
-        'is_deducted'  => 'boolean',
+        'amount' => 'decimal:2',
+        'is_deducted' => 'boolean',
     ];
 
     public function staff(): BelongsTo

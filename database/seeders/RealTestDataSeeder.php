@@ -2,7 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Models\Account;
 use App\Models\Branch;
 use App\Models\Brand;
 use App\Models\Category;
@@ -15,7 +14,6 @@ use App\Models\Product;
 use App\Models\ProductSection;
 use App\Models\ProductStock;
 use App\Models\Purchase;
-use App\Models\PurchaseItem;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\Supplier;
@@ -34,20 +32,20 @@ class RealTestDataSeeder extends Seeder
         $adminId = $admin?->id ?? 1;
 
         // 1. Units
-        $kg   = Unit::firstOrCreate(['short_code' => 'kg'], ['name' => 'কেজি (Kg)', 'allow_decimal' => true, 'status' => 'active']);
-        $ltr  = Unit::firstOrCreate(['short_code' => 'ltr'], ['name' => 'লিটার (Liter)', 'allow_decimal' => true, 'status' => 'active']);
-        $pcs  = Unit::firstOrCreate(['short_code' => 'pcs'], ['name' => 'পিস (Pcs)', 'allow_decimal' => false, 'status' => 'active']);
+        $kg = Unit::firstOrCreate(['short_code' => 'kg'], ['name' => 'কেজি (Kg)', 'allow_decimal' => true, 'status' => 'active']);
+        $ltr = Unit::firstOrCreate(['short_code' => 'ltr'], ['name' => 'লিটার (Liter)', 'allow_decimal' => true, 'status' => 'active']);
+        $pcs = Unit::firstOrCreate(['short_code' => 'pcs'], ['name' => 'পিস (Pcs)', 'allow_decimal' => false, 'status' => 'active']);
         $pack = Unit::firstOrCreate(['short_code' => 'pkt'], ['name' => 'প্যাকেট (Packet)', 'allow_decimal' => false, 'status' => 'active']);
 
         // 2. Sections & Categories & Brands
         $sec1 = ProductSection::firstOrCreate(['code' => 'SEC-01'], ['name' => 'র্যাক ১ - তেল ও চাল', 'status' => 'active']);
         $sec2 = ProductSection::firstOrCreate(['code' => 'SEC-02'], ['name' => 'র্যাক ২ - মশলা ও টয়লেট্রিজ', 'status' => 'active']);
 
-        $catOil  = Category::firstOrCreate(['slug' => 'edible-oil'], ['name' => 'ভোজ্যতেল', 'status' => 'active']);
+        $catOil = Category::firstOrCreate(['slug' => 'edible-oil'], ['name' => 'ভোজ্যতেল', 'status' => 'active']);
         $catRice = Category::firstOrCreate(['slug' => 'rice-flour'], ['name' => 'চাল ও আটা', 'status' => 'active']);
         $catSoap = Category::firstOrCreate(['slug' => 'toiletries'], ['name' => 'টয়লেট্রিজ ও সাবান', 'status' => 'active']);
 
-        $brandRup  = Brand::firstOrCreate(['name' => 'রূপচাঁদা (Rupchanda)'], ['company_name' => 'বাংলাদেশ এডিবল অয়েল লিঃ', 'phone' => '01711223344', 'status' => 'active']);
+        $brandRup = Brand::firstOrCreate(['name' => 'রূপচাঁদা (Rupchanda)'], ['company_name' => 'বাংলাদেশ এডিবল অয়েল লিঃ', 'phone' => '01711223344', 'status' => 'active']);
         $brandTeer = Brand::firstOrCreate(['name' => 'তীর (Teer)'], ['company_name' => 'সিটি গ্রুপ', 'phone' => '01722334455', 'status' => 'active']);
         $brandPran = Brand::firstOrCreate(['name' => 'প্রাণ (PRAN)'], ['company_name' => 'প্রাণ-আরএফএল গ্রুপ', 'phone' => '01733445566', 'status' => 'active']);
 

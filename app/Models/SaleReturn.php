@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class SaleReturn extends Model
 {
-    use HasFactory, BelongsToBranch;
+    use BelongsToBranch, HasFactory;
 
     protected $fillable = [
         'branch_id',
@@ -25,7 +25,7 @@ class SaleReturn extends Model
     ];
 
     protected $casts = [
-        'return_date'  => 'date',
+        'return_date' => 'date',
         'total_refund' => 'decimal:2',
     ];
 

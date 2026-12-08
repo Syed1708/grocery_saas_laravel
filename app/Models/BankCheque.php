@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class BankCheque extends Model
 {
-    use HasFactory, BelongsToBranch;
+    use BelongsToBranch, HasFactory;
 
     protected $fillable = [
         'branch_id',
@@ -28,8 +28,8 @@ class BankCheque extends Model
     ];
 
     protected $casts = [
-        'amount'        => 'decimal:2',
-        'cheque_date'   => 'date',
+        'amount' => 'decimal:2',
+        'cheque_date' => 'date',
         'clearing_date' => 'date',
     ];
 

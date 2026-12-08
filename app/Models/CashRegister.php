@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class CashRegister extends Model
 {
-    use HasFactory, BelongsToBranch;
+    use BelongsToBranch, HasFactory;
 
     protected $fillable = [
         'branch_id',
@@ -35,17 +35,17 @@ class CashRegister extends Model
     protected function casts(): array
     {
         return [
-            'closing_date'       => 'date',
-            'opening_cash'       => 'decimal:2',
-            'cash_sales'         => 'decimal:2',
+            'closing_date' => 'date',
+            'opening_cash' => 'decimal:2',
+            'cash_sales' => 'decimal:2',
             'cash_due_collected' => 'decimal:2',
-            'cash_other_income'  => 'decimal:2',
-            'cash_expenses'      => 'decimal:2',
+            'cash_other_income' => 'decimal:2',
+            'cash_expenses' => 'decimal:2',
             'cash_supplier_paid' => 'decimal:2',
-            'cash_refunds'       => 'decimal:2',
-            'expected_cash'      => 'decimal:2',
-            'counted_cash'       => 'decimal:2',
-            'difference'         => 'decimal:2',
+            'cash_refunds' => 'decimal:2',
+            'expected_cash' => 'decimal:2',
+            'counted_cash' => 'decimal:2',
+            'difference' => 'decimal:2',
         ];
     }
 

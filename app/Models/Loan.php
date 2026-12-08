@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Loan extends Model
 {
-    use HasFactory, BelongsToBranch;
+    use BelongsToBranch, HasFactory;
 
     protected $fillable = [
         'branch_id',
@@ -27,11 +27,11 @@ class Loan extends Model
     ];
 
     protected $casts = [
-        'amount'           => 'decimal:2',
-        'total_paid'       => 'decimal:2',
+        'amount' => 'decimal:2',
+        'total_paid' => 'decimal:2',
         'remaining_amount' => 'decimal:2',
-        'loan_date'        => 'date',
-        'due_date'         => 'date',
+        'loan_date' => 'date',
+        'due_date' => 'date',
     ];
 
     public function installments(): HasMany

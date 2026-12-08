@@ -10,25 +10,28 @@ class DepartmentController extends Controller
     public function index()
     {
         $departments = Department::withCount('staff')->latest()->paginate(15);
+
         return view('departments.index', compact('departments'));
     }
 
     public function create()
     {
-        $nextCode = 'DEPT-' . str_pad((Department::count() + 1), 2, '0', STR_PAD_LEFT);
+        $nextCode = 'DEPT-'.str_pad((Department::count() + 1), 2, '0', STR_PAD_LEFT);
+
         return view('departments.create', compact('nextCode'));
     }
 
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'name'        => 'required|string|max:191',
-            'code'        => 'required|string|max:30|unique:departments,code',
+            'name' => 'required|string|max:191',
+            'code' => 'required|string|max:30|unique:departments,code',
             'description' => 'nullable|string',
-            'status'      => 'required|in:active,inactive',
+            'status' => 'required|in:active,inactive',
         ]);
 
         Department::create($validated);
+
         return redirect()->route('departments.index')->with('success', 'বিভাগ সফলভাবে যোগ করা হয়েছে!');
     }
 
@@ -40,13 +43,14 @@ class DepartmentController extends Controller
     public function update(Request $request, Department $department)
     {
         $validated = $request->validate([
-            'name'        => 'required|string|max:191',
-            'code'        => 'required|string|max:30|unique:departments,code,' . $department->id,
+            'name' => 'required|string|max:191',
+            'code' => 'required|string|max:30|unique:departments,code,'.$department->id,
             'description' => 'nullable|string',
-            'status'      => 'required|in:active,inactive',
+            'status' => 'required|in:active,inactive',
         ]);
 
         $department->update($validated);
+
         return redirect()->route('departments.index')->with('success', 'বিভাগের তথ্য আপডেট করা হয়েছে!');
     }
 
@@ -57,6 +61,7 @@ class DepartmentController extends Controller
         }
 
         $department->delete();
+
         return redirect()->route('departments.index')->with('success', 'বিভাগ মুছে ফেলা হয়েছে!');
     }
 }

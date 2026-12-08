@@ -19,6 +19,7 @@ class QuotationController extends Controller
     public function index()
     {
         $quotations = Quotation::with('customer')->latest()->paginate(15);
+
         return view('quotations.index', compact('quotations'));
     }
 
@@ -27,7 +28,7 @@ class QuotationController extends Controller
         $customers = Customer::active()->orderBy('name')->get();
         $products = Product::with('unit')->active()->orderBy('name')->get();
         $activeBranch = Branch::find(session('active_branch_id') ?? Branch::where('is_main', true)->value('id') ?? Branch::first()?->id);
-        $autoNo = 'QUO-' . date('ymd') . '-' . rand(100, 999);
+        $autoNo = 'QUO-'.date('ymd').'-'.rand(100, 999);
 
         return view('quotations.create', compact('customers', 'products', 'activeBranch', 'autoNo'));
     }
@@ -35,11 +36,11 @@ class QuotationController extends Controller
     public function store(Request $request)
     {
         $request->validate([
-            'quotation_no'   => 'required|string|unique:quotations,quotation_no',
+            'quotation_no' => 'required|string|unique:quotations,quotation_no',
             'quotation_date' => 'required|date',
-            'items'          => 'required|array|min:1',
+            'items' => 'required|array|min:1',
             'items.*.product_id' => 'required|exists:products,id',
-            'items.*.quantity'   => 'required|numeric|gt:0',
+            'items.*.quantity' => 'required|numeric|gt:0',
             'items.*.unit_price' => 'required|numeric|min:0',
         ]);
 
@@ -59,16 +60,16 @@ class QuotationController extends Controller
             $grandTotal = max(0, $subtotal - $discount);
 
             $quotation = Quotation::create([
-                'branch_id'      => $activeBranchId,
-                'customer_id'    => $request->customer_id,
-                'quotation_no'   => $request->quotation_no,
+                'branch_id' => $activeBranchId,
+                'customer_id' => $request->customer_id,
+                'quotation_no' => $request->quotation_no,
                 'quotation_date' => $request->quotation_date,
-                'expiry_date'    => $request->expiry_date,
-                'subtotal'       => $subtotal,
-                'discount'       => $discount,
-                'grand_total'    => $grandTotal,
-                'status'         => 'pending',
-                'notes'          => $request->notes,
+                'expiry_date' => $request->expiry_date,
+                'subtotal' => $subtotal,
+                'discount' => $discount,
+                'grand_total' => $grandTotal,
+                'status' => 'pending',
+                'notes' => $request->notes,
             ]);
 
             foreach ($request->items as $itemData) {
@@ -78,11 +79,11 @@ class QuotationController extends Controller
 
                 QuotationItem::create([
                     'quotation_id' => $quotation->id,
-                    'product_id'   => $product->id,
-                    'unit_id'      => $product->unit_id,
-                    'quantity'     => $qty,
-                    'unit_price'   => $price,
-                    'line_total'   => ($qty * $price),
+                    'product_id' => $product->id,
+                    'unit_id' => $product->unit_id,
+                    'quantity' => $qty,
+                    'unit_price' => $price,
+                    'line_total' => ($qty * $price),
                 ]);
             }
         });
@@ -93,6 +94,7 @@ class QuotationController extends Controller
     public function show(Quotation $quotation)
     {
         $quotation->load(['customer', 'items.product.unit', 'branch']);
+
         return view('quotations.show', compact('quotation'));
     }
 
@@ -107,39 +109,39 @@ class QuotationController extends Controller
         $cashierId = auth()->id();
 
         $sale = DB::transaction(function () use ($quotation, $activeBranchId, $cashierId) {
-            $invoiceNo = 'INV-' . date('ymd') . '-' . rand(1000, 9999);
+            $invoiceNo = 'INV-'.date('ymd').'-'.rand(1000, 9999);
 
             $sale = Sale::create([
-                'branch_id'      => $activeBranchId,
-                'customer_id'    => $quotation->customer_id,
-                'user_id'        => $cashierId,
-                'invoice_no'     => $invoiceNo,
-                'sale_date'      => now()->toDateString(),
-                'subtotal'       => $quotation->subtotal,
-                'discount'       => $quotation->discount,
-                'vat_percent'    => 0,
-                'vat_amount'     => 0,
-                'grand_total'    => $quotation->grand_total,
-                'paid_amount'    => $quotation->grand_total,
-                'due_amount'     => 0,
-                'change_amount'  => 0,
+                'branch_id' => $activeBranchId,
+                'customer_id' => $quotation->customer_id,
+                'user_id' => $cashierId,
+                'invoice_no' => $invoiceNo,
+                'sale_date' => now()->toDateString(),
+                'subtotal' => $quotation->subtotal,
+                'discount' => $quotation->discount,
+                'vat_percent' => 0,
+                'vat_amount' => 0,
+                'grand_total' => $quotation->grand_total,
+                'paid_amount' => $quotation->grand_total,
+                'due_amount' => 0,
+                'change_amount' => 0,
                 'payment_method' => 'cash',
                 'payment_status' => 'paid',
-                'offline_uuid'   => Str::uuid(),
-                'is_synced'      => true,
-                'notes'          => "Converted from Quotation #{$quotation->quotation_no}",
+                'offline_uuid' => Str::uuid(),
+                'is_synced' => true,
+                'notes' => "Converted from Quotation #{$quotation->quotation_no}",
             ]);
 
             foreach ($quotation->items as $qItem) {
                 SaleItem::create([
-                    'sale_id'       => $sale->id,
-                    'product_id'    => $qItem->product_id,
-                    'unit_id'       => $qItem->unit_id,
-                    'quantity'      => $qItem->quantity,
-                    'unit_price'    => $qItem->unit_price,
+                    'sale_id' => $sale->id,
+                    'product_id' => $qItem->product_id,
+                    'unit_id' => $qItem->unit_id,
+                    'quantity' => $qItem->quantity,
+                    'unit_price' => $qItem->unit_price,
                     'purchase_cost' => $qItem->product->purchase_price,
-                    'discount'      => 0,
-                    'line_total'    => $qItem->line_total,
+                    'discount' => 0,
+                    'line_total' => $qItem->line_total,
                 ]);
 
                 // Deduct stock

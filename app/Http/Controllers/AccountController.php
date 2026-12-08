@@ -16,15 +16,15 @@ class AccountController extends Controller
 
         // Calculate summary balances
         $totalBalance = Account::sum('current_balance') ?? 0;
-        $cashBalance  = Account::where('type', 'cash')->sum('current_balance') ?? 0;
-        $bankBalance  = Account::where('type', 'bank')->sum('current_balance') ?? 0;
-        $mfsBalance   = Account::whereIn('type', ['bkash', 'nagad', 'rocket'])->sum('current_balance') ?? 0;
+        $cashBalance = Account::where('type', 'cash')->sum('current_balance') ?? 0;
+        $bankBalance = Account::where('type', 'bank')->sum('current_balance') ?? 0;
+        $mfsBalance = Account::whereIn('type', ['bkash', 'nagad', 'rocket'])->sum('current_balance') ?? 0;
 
         return view('accounts.index', compact(
-            'accounts', 
-            'totalBalance', 
-            'cashBalance', 
-            'bankBalance', 
+            'accounts',
+            'totalBalance',
+            'cashBalance',
+            'bankBalance',
             'mfsBalance'
         ));
     }
@@ -37,14 +37,14 @@ class AccountController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'name'            => 'required|string|max:191',
-            'type'            => 'required|in:cash,bank,bkash,nagad,rocket,other',
-            'account_number'  => 'nullable|string|max:100',
-            'bank_name'       => 'nullable|string|max:100',
-            'branch_name'     => 'nullable|string|max:100',
+            'name' => 'required|string|max:191',
+            'type' => 'required|in:cash,bank,bkash,nagad,rocket,other',
+            'account_number' => 'nullable|string|max:100',
+            'bank_name' => 'nullable|string|max:100',
+            'branch_name' => 'nullable|string|max:100',
             'opening_balance' => 'nullable|numeric|min:0',
-            'status'          => 'required|in:active,inactive',
-            'notes'           => 'nullable|string',
+            'status' => 'required|in:active,inactive',
+            'notes' => 'nullable|string',
         ]);
 
         $activeBranchId = session('active_branch_id') ?? Branch::where('is_main', true)->value('id') ?? Branch::first()?->id;
@@ -57,15 +57,15 @@ class AccountController extends Controller
 
             if ($account->opening_balance > 0) {
                 AccountTransaction::create([
-                    'branch_id'        => $activeBranchId,
-                    'account_id'       => $account->id,
-                    'type'             => 'deposit',
-                    'amount'           => $account->opening_balance,
-                    'balance_after'    => $account->opening_balance,
+                    'branch_id' => $activeBranchId,
+                    'account_id' => $account->id,
+                    'type' => 'deposit',
+                    'amount' => $account->opening_balance,
+                    'balance_after' => $account->opening_balance,
                     'transaction_date' => now()->toDateString(),
-                    'voucher_no'       => 'OPB-' . date('ymd') . '-' . rand(100, 999),
-                    'note'             => 'প্রারম্ভিক ব্যালেন্স (Opening Balance)',
-                    'user_id'          => auth()->id(),
+                    'voucher_no' => 'OPB-'.date('ymd').'-'.rand(100, 999),
+                    'note' => 'প্রারম্ভিক ব্যালেন্স (Opening Balance)',
+                    'user_id' => auth()->id(),
                 ]);
             }
         });
@@ -97,13 +97,13 @@ class AccountController extends Controller
     public function update(Request $request, Account $account)
     {
         $validated = $request->validate([
-            'name'           => 'required|string|max:191',
-            'type'           => 'required|in:cash,bank,bkash,nagad,rocket,other',
+            'name' => 'required|string|max:191',
+            'type' => 'required|in:cash,bank,bkash,nagad,rocket,other',
             'account_number' => 'nullable|string|max:100',
-            'bank_name'      => 'nullable|string|max:100',
-            'branch_name'    => 'nullable|string|max:100',
-            'status'         => 'required|in:active,inactive',
-            'notes'          => 'nullable|string',
+            'bank_name' => 'nullable|string|max:100',
+            'branch_name' => 'nullable|string|max:100',
+            'status' => 'required|in:active,inactive',
+            'notes' => 'nullable|string',
         ]);
 
         $account->update($validated);

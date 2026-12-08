@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Branch extends Model
 {
-    use HasFactory, HasCrud;
+    use HasCrud, HasFactory;
 
     protected $fillable = [
         'name',

@@ -26,7 +26,7 @@ class License extends Model
     ];
 
     protected $casts = [
-        'expires_at'  => 'date',
+        'expires_at' => 'date',
         'monthly_fee' => 'decimal:2',
     ];
 
@@ -40,6 +40,7 @@ class License extends Model
         }
 
         $graceExpiry = Carbon::parse($this->expires_at)->addDays($this->grace_period_days);
+
         return now()->startOfDay()->gt($graceExpiry);
     }
 

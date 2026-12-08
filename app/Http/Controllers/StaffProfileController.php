@@ -18,8 +18,8 @@ class StaffProfileController extends Controller
             $s = $request->search;
             $query->where(function ($q) use ($s) {
                 $q->where('name', 'like', "%{$s}%")
-                  ->orWhere('phone', 'like', "%{$s}%")
-                  ->orWhere('designation', 'like', "%{$s}%");
+                    ->orWhere('phone', 'like', "%{$s}%")
+                    ->orWhere('designation', 'like', "%{$s}%");
             });
         }
 
@@ -46,20 +46,20 @@ class StaffProfileController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'name'            => 'required|string|max:191',
-            'phone'           => 'required|string|max:20|unique:staff_profiles,phone',
+            'name' => 'required|string|max:191',
+            'phone' => 'required|string|max:20|unique:staff_profiles,phone',
             'emergency_phone' => 'nullable|string|max:20',
-            'nid_number'      => 'nullable|string|max:50',
-            'department_id'   => 'required|exists:departments,id',
-            'branch_id'       => 'required|exists:branches,id',
-            'user_id'         => 'nullable|exists:users,id',
-            'designation'     => 'required|string|max:100',
-            'joining_date'    => 'required|date',
-            'basic_salary'    => 'required|numeric|min:0',
+            'nid_number' => 'nullable|string|max:50',
+            'department_id' => 'required|exists:departments,id',
+            'branch_id' => 'required|exists:branches,id',
+            'user_id' => 'nullable|exists:users,id',
+            'designation' => 'required|string|max:100',
+            'joining_date' => 'required|date',
+            'basic_salary' => 'required|numeric|min:0',
             'daily_allowance' => 'nullable|numeric|min:0',
-            'overtime_rate'   => 'nullable|numeric|min:0',
-            'address'         => 'nullable|string',
-            'status'          => 'required|in:active,inactive,terminated',
+            'overtime_rate' => 'nullable|numeric|min:0',
+            'address' => 'nullable|string',
+            'status' => 'required|in:active,inactive,terminated',
         ]);
 
         StaffProfile::create($validated);
@@ -78,19 +78,19 @@ class StaffProfileController extends Controller
     public function update(Request $request, StaffProfile $staff)
     {
         $validated = $request->validate([
-            'name'            => 'required|string|max:191',
-            'phone'           => 'required|string|max:20|unique:staff_profiles,phone,' . $staff->id,
+            'name' => 'required|string|max:191',
+            'phone' => 'required|string|max:20|unique:staff_profiles,phone,'.$staff->id,
             'emergency_phone' => 'nullable|string|max:20',
-            'nid_number'      => 'nullable|string|max:50',
-            'department_id'   => 'required|exists:departments,id',
-            'branch_id'       => 'required|exists:branches,id',
-            'designation'     => 'required|string|max:100',
-            'joining_date'    => 'required|date',
-            'basic_salary'    => 'required|numeric|min:0',
+            'nid_number' => 'nullable|string|max:50',
+            'department_id' => 'required|exists:departments,id',
+            'branch_id' => 'required|exists:branches,id',
+            'designation' => 'required|string|max:100',
+            'joining_date' => 'required|date',
+            'basic_salary' => 'required|numeric|min:0',
             'daily_allowance' => 'nullable|numeric|min:0',
-            'overtime_rate'   => 'nullable|numeric|min:0',
-            'address'         => 'nullable|string',
-            'status'          => 'required|in:active,inactive,terminated',
+            'overtime_rate' => 'nullable|numeric|min:0',
+            'address' => 'nullable|string',
+            'status' => 'required|in:active,inactive,terminated',
         ]);
 
         $staff->update($validated);
@@ -113,6 +113,7 @@ class StaffProfileController extends Controller
         }
 
         $staff->delete();
+
         return redirect()->route('staff.index')->with('success', 'কর্মচারী মুছে ফেলা হয়েছে!');
     }
 }

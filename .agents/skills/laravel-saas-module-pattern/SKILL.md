@@ -351,6 +351,43 @@ Traps specific to this page:
   hub. `ReportsHubTest` asserts every card's `route()` resolves and returns 200.
 - Use `Str::plural()` for counts — a bare `{{ $n }} invoices` reads as "1 invoices".
 
+## 11d. Filterable report pattern (expenses)
+
+`reports.expenses` is the reference for a *filterable* report: date range + category +
+payment method + free text. The shape to copy:
+
+```php
+// A closure that rebuilds the filtered query. Every aggregate calls it, so the
+// totals can never drift from the rows.
+$base = function () use (...) {
+    $query = $this->dateRange(Expense::query(), 'expense_date', $fromDate, $toDate);
+    if (filled($categoryId))     { $query->where('category_id', $categoryId); }
+    if (filled($paymentMethod))  { $query->where('payment_method', $paymentMethod); }
+    if (filled($search))         { /* where(... orWhere ...) */ }
+    return $query;
+};
+
+$rows        = $base()->with(...)->paginate(25)->withQueryString();
+$total       = (float) $base()->sum('amount');       // whole filtered set
+$byMethod    = $base()->select(...)->groupBy(...)->pluck(...);
+$categoryTot = $base()->select(...)->groupBy('category_id')->get();
+```
+
+Rules that matter:
+
+- **Aggregates call `$base()`, never the paginator.** A "total" that only covers the
+  visible page is a lie, and the CSV export must cover the whole filtered set
+  (`$base()->get()`, never the paginator).
+- **`filled()` for optional filters.** An empty string from a form is not "no filter" to
+  `where()`, it is `where(col, '')`.
+- **Percentages guard against zero.** `$total > 0 ? round(...) : 0.0`, or an empty period
+  divides by zero.
+- Wallet spend is the **remainder** (`total − cash − bank`) so bKash/Nagad/Rocket stay
+  counted even though they are several distinct method values.
+- The view keeps the screen chrome (KPI strip, filters, category cards) in `.no-print`
+  and puts the voucher table inside `#printable-report`, so Print/PDF emits the voucher
+  sheet only.
+
 ## 12. Reference parity table
 
 `grocery-pos-saas` (Prisma) → this app (Eloquent):

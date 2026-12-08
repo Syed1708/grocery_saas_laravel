@@ -479,6 +479,13 @@ return [
             'privilege' => 'reports.view',
             'icon' => '<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2h0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>',
         ],
+        'report_expenses' => [
+            'group' => 'Reports & Financials (রিপোর্ট)',
+            'title' => 'Expense Report (খরচের রিপোর্ট)',
+            'url' => '/reports/expenses',
+            'privilege' => 'reports.view',
+            'icon' => '<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z"/></svg>',
+        ],
         'report_stock' => [
             'group' => 'Reports & Financials (রিপোর্ট)',
             'title' => 'Product Stock (পণ্য মজুদ)',

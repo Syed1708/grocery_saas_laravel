@@ -59,6 +59,7 @@ test('the hub links to every report route', function () {
     $routes = [
         'reports.sales',
         'reports.purchases',
+        'reports.expenses',
         'reports.profit-loss',
         'reports.balance',
         'reports.due-collection',
@@ -80,7 +81,7 @@ test('every report route the hub links to actually resolves', function () {
     $this->actingAs($this->user);
 
     foreach ([
-        'reports.sales', 'reports.purchases', 'reports.profit-loss', 'reports.balance',
+        'reports.sales', 'reports.purchases', 'reports.expenses', 'reports.profit-loss', 'reports.balance',
         'reports.due-collection', 'reports.due-paid', 'reports.stock',
         'reports.supplier-purchases', 'reports.customer-ledger',
         'reports.daily-product-profit', 'reports.family', 'closings.index',

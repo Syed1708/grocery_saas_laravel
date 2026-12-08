@@ -240,6 +240,7 @@ Route::middleware(['auth'])->prefix('reports')->name('reports.')->group(function
     Route::get('due-paid', [ReportController::class, 'duePaidReport'])->name('due-paid');
     Route::get('sales', [ReportController::class, 'saleReport'])->name('sales');
     Route::get('purchases', [ReportController::class, 'purchaseReport'])->name('purchases');
+    Route::get('expenses', [ReportController::class, 'expenseReport'])->name('expenses');
     Route::get('stock', [ReportController::class, 'productStockReport'])->name('stock');
     Route::get('supplier-purchases', [ReportController::class, 'supplierPurchaseReport'])->name('supplier-purchases');
     Route::get('customer-ledger', [ReportController::class, 'customerLedgerReport'])->name('customer-ledger');

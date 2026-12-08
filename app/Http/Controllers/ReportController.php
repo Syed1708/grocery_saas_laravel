@@ -3,11 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Helpers\CsvHelper;
+use App\Helpers\PaymentMethods;
 use App\Models\Branch;
 use App\Models\Category;
 use App\Models\Customer;
 use App\Models\CustomerPayment;
 use App\Models\Expense;
+use App\Models\ExpenseCategory;
 use App\Models\OtherIncome;
 use App\Models\Partner;
 use App\Models\PartnerRation;
@@ -147,6 +149,16 @@ class ReportController extends Controller
                 'metric_label' => 'Margin engine',
                 'metric_value' => 'Gross vs net',
                 'color' => '#059669',
+            ],
+            [
+                'title' => 'দোকানের যাবতীয় খরচ (Expenses)',
+                'description' => 'Every overhead — petty cash, rent, utilities, transport — by category and payment channel.',
+                'icon' => '🧮',
+                'route' => 'reports.expenses',
+                'badge' => 'OPEX',
+                'metric_label' => "Today's expenses",
+                'metric_value' => '৳'.number_format($stats['todayExpenses'], 2),
+                'color' => '#dc2626',
             ],
             [
                 'title' => 'ব্যালেন্স খতিয়ান (Balance Sheet)',
@@ -512,6 +524,117 @@ class ReportController extends Controller
         }
 
         return view('reports.purchases', compact('purchases', 'totalGrand', 'totalPaid', 'totalDue', 'fromDate', 'toDate', 'shop'));
+    }
+
+    // 5b. Expense Report (দোকানের যাবতীয় খরচের রিপোর্ট)
+    //
+    // Expenses existed only as CRUD. This is the reporting view from the
+    // blueprint (reports/expenses): spend by category and by payment channel,
+    // filterable by date, category, method and free text.
+    public function expenseReport(Request $request)
+    {
+        $fromDate = $request->input('from_date', now()->startOfMonth()->toDateString());
+        $toDate = $request->input('to_date', now()->toDateString());
+        $categoryId = $request->input('category_id');
+        $paymentMethod = $request->input('payment_method');
+        $search = $request->input('search');
+        $shop = $this->getShopInfo();
+
+        // Expense carries the BranchScope, so this is already the active branch.
+        $base = function () use ($fromDate, $toDate, $categoryId, $paymentMethod, $search) {
+            $query = $this->dateRange(Expense::query(), 'expense_date', $fromDate, $toDate);
+
+            if (filled($categoryId)) {
+                $query->where('category_id', $categoryId);
+            }
+
+            if (filled($paymentMethod)) {
+                $query->where('payment_method', $paymentMethod);
+            }
+
+            if (filled($search)) {
+                $s = $search;
+                $query->where(function ($q) use ($s) {
+                    $q->where('voucher_no', 'like', "%{$s}%")
+                        ->orWhere('reference', 'like', "%{$s}%")
+                        ->orWhere('note', 'like', "%{$s}%");
+                });
+            }
+
+            return $query;
+        };
+
+        $expenses = $base()
+            ->with(['category', 'user'])
+            ->latest('expense_date')
+            ->latest('id')
+            ->paginate(25)
+            ->withQueryString();
+
+        // Totals cover the whole filtered set, not the visible page.
+        $totalExpense = (float) $base()->sum('amount');
+        $totalVouchers = (int) $base()->count();
+
+        // Split by payment channel: cash, bank, and wallets (bKash/Nagad/Rocket).
+        $byMethod = $base()
+            ->select('payment_method', DB::raw('SUM(amount) as total'))
+            ->groupBy('payment_method')
+            ->pluck('total', 'payment_method');
+
+        $cashExpense = (float) ($byMethod['cash'] ?? 0);
+        $bankExpense = (float) ($byMethod['bank'] ?? 0);
+        $walletExpense = $totalExpense - $cashExpense - $bankExpense;
+
+        // Spend per category, with its share of the total.
+        $categoryTotals = $base()
+            ->select('category_id', DB::raw('SUM(amount) as total'), DB::raw('COUNT(*) as vouchers'))
+            ->groupBy('category_id')
+            ->get();
+
+        $categoryNames = ExpenseCategory::whereIn('id', $categoryTotals->pluck('category_id'))
+            ->pluck('name', 'id');
+
+        $categoryStats = $categoryTotals
+            ->map(fn ($row) => [
+                'name' => $categoryNames[$row->category_id] ?? '—',
+                'total' => (float) $row->total,
+                'vouchers' => (int) $row->vouchers,
+                'percent' => $totalExpense > 0 ? round(((float) $row->total / $totalExpense) * 100, 1) : 0.0,
+            ])
+            ->sortByDesc('total')
+            ->values();
+
+        $categories = ExpenseCategory::active()->orderBy('name')->get();
+
+        if ($request->input('export') === 'csv') {
+            // Whole filtered set, never just the page.
+            $rows = $base()
+                ->with('category')
+                ->orderBy('expense_date')
+                ->orderBy('id')
+                ->get()
+                ->map(fn ($e) => [
+                    $e->voucher_no,
+                    $e->expense_date?->format('Y-m-d'),
+                    $e->category?->name ?? '',
+                    PaymentMethods::label($e->payment_method),
+                    (float) $e->amount,
+                    $e->reference ?? '',
+                    $e->note ?? '',
+                ]);
+
+            return CsvHelper::stream(
+                "expense-report_{$fromDate}_to_{$toDate}",
+                ['Voucher', 'Date', 'Category', 'Payment Method', 'Amount (BDT)', 'Reference', 'Note'],
+                $rows
+            );
+        }
+
+        return view('reports.expenses', compact(
+            'expenses', 'categories', 'categoryStats', 'fromDate', 'toDate',
+            'categoryId', 'paymentMethod', 'search', 'shop',
+            'totalExpense', 'totalVouchers', 'cashExpense', 'bankExpense', 'walletExpense'
+        ));
     }
 
     // 6. Product Stock Report (পণ্য মজুদ ও মূল্যায়ন রিপোর্ট)

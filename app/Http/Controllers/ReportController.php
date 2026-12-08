@@ -25,6 +25,7 @@ use App\Models\SupplierPayment;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 
 class ReportController extends Controller
 {
@@ -51,6 +52,193 @@ class ReportController extends Controller
     {
         return $query->whereDate($column, '>=', $fromDate)
             ->whereDate($column, '<=', $toDate);
+    }
+
+    // 0. Reports overview (রিপোর্ট হাব)
+    //
+    // Landing page for /reports: a live KPI strip plus a card for every report
+    // the app offers. The blueprint (grocery-pos-saas) has reports/overview;
+    // without this the reports were only reachable from the sidebar.
+    public function index()
+    {
+        $shop = $this->getShopInfo();
+        $today = now()->toDateString();
+
+        // Sale and Expense carry the branch global scope, so these already
+        // reflect the active branch.
+        $todaySales = Sale::query()->whereDate('sale_date', '=', $today);
+        $todayExpenses = Expense::query()->whereDate('expense_date', '=', $today);
+
+        // Customer and Supplier are deliberately not branch-scoped — a customer
+        // may owe the business from any counter, so this is the total book.
+        $stats = [
+            'todaySalesTotal' => (float) (clone $todaySales)->sum('grand_total'),
+            'todayInvoicesCount' => (clone $todaySales)->count(),
+            'todayCollected' => (float) (clone $todaySales)->sum('paid_amount'),
+            'customerDue' => (float) Customer::query()->sum('current_due'),
+            'supplierDue' => (float) Supplier::query()->sum('current_due'),
+            'todayExpenses' => (float) $todayExpenses->sum('amount'),
+            'lowStockCount' => $this->lowStockCount(),
+        ];
+
+        return view('reports.index', [
+            'shop' => $shop,
+            'stats' => $stats,
+            'cards' => $this->reportCards($stats),
+        ]);
+    }
+
+    /**
+     * Low-stock count for the active branch, using the same definition as the
+     * stock report (0 < quantity <= alert_quantity) so the two always agree.
+     */
+    private function lowStockCount(): int
+    {
+        $branchId = session('active_branch_id')
+            ?? Branch::where('is_main', true)->value('id')
+            ?? Branch::first()?->id;
+
+        return Product::query()
+            ->active()
+            ->leftJoin('product_stocks', function ($join) use ($branchId) {
+                $join->on('product_stocks.product_id', '=', 'products.id')
+                    ->where('product_stocks.branch_id', '=', $branchId);
+            })
+            ->whereRaw('COALESCE(product_stocks.quantity, 0) > 0')
+            ->whereRaw('COALESCE(product_stocks.quantity, 0) <= products.alert_quantity')
+            ->count();
+    }
+
+    /**
+     * The report catalogue shown on the overview grid.
+     *
+     * @param  array<string, float|int>  $stats
+     * @return array<int, array<string, string>>
+     */
+    private function reportCards(array $stats): array
+    {
+        return [
+            [
+                'title' => 'বিক্রয় ও ইনভয়েস (Sales Invoices)',
+                'description' => 'Every issued invoice with payment channel, cashier and due breakdown.',
+                'icon' => '🧾',
+                'route' => 'reports.sales',
+                'badge' => 'Core POS',
+                'metric_label' => "Today's invoices",
+                'metric_value' => $stats['todayInvoicesCount'].' '.Str::plural('slip', $stats['todayInvoicesCount']),
+                'color' => '#2563eb',
+            ],
+            [
+                'title' => 'ক্রয় চালান (Purchases)',
+                'description' => 'Supplier chalans, wholesale cost, transport and paid/due split.',
+                'icon' => '🚚',
+                'route' => 'reports.purchases',
+                'badge' => 'Supply chain',
+                'metric_label' => 'Payables owed',
+                'metric_value' => '৳'.number_format($stats['supplierDue'], 2),
+                'color' => '#4f46e5',
+            ],
+            [
+                'title' => 'লাভ-ক্ষতি (Profit & Loss)',
+                'description' => 'Revenue, COGS at historical purchase cost, operating expenses and net profit.',
+                'icon' => '📈',
+                'route' => 'reports.profit-loss',
+                'badge' => 'Financials',
+                'metric_label' => 'Margin engine',
+                'metric_value' => 'Gross vs net',
+                'color' => '#059669',
+            ],
+            [
+                'title' => 'ব্যালেন্স খতিয়ান (Balance Sheet)',
+                'description' => 'Daily cash movement across every payment channel, minus purchases, expenses and payroll.',
+                'icon' => '💰',
+                'route' => 'reports.balance',
+                'badge' => 'Cash flow',
+                'metric_label' => "Today's receipts",
+                'metric_value' => '৳'.number_format($stats['todayCollected'], 2),
+                'color' => '#0891b2',
+            ],
+            [
+                'title' => 'বাকি আদায় (Due Collection)',
+                'description' => 'Customer payments received, grouped by customer and date.',
+                'icon' => '📥',
+                'route' => 'reports.due-collection',
+                'badge' => 'Recovery',
+                'metric_label' => 'Total outstanding',
+                'metric_value' => '৳'.number_format($stats['customerDue'], 2),
+                'color' => '#e11d48',
+            ],
+            [
+                'title' => 'মহাজন পরিশোধ (Due Paid)',
+                'description' => 'Payments made to suppliers against previous dues.',
+                'icon' => '📤',
+                'route' => 'reports.due-paid',
+                'badge' => 'Payables',
+                'metric_label' => 'Supplier book',
+                'metric_value' => '৳'.number_format($stats['supplierDue'], 2),
+                'color' => '#7c3aed',
+            ],
+            [
+                'title' => 'পণ্য মজুদ (Product Stock)',
+                'description' => 'Stock on hand, cost vs retail valuation and low-stock / out-of-stock filters.',
+                'icon' => '📦',
+                'route' => 'reports.stock',
+                'badge' => 'Inventory',
+                'metric_label' => 'Low stock alerts',
+                'metric_value' => $stats['lowStockCount'].' '.Str::plural('product', $stats['lowStockCount']),
+                'color' => '#d97706',
+            ],
+            [
+                'title' => 'মহাজন ক্রয় (Supplier Purchases)',
+                'description' => 'Per-supplier purchase history and outstanding balances.',
+                'icon' => '🏷️',
+                'route' => 'reports.supplier-purchases',
+                'badge' => 'Supply chain',
+                'metric_label' => 'Payables owed',
+                'metric_value' => '৳'.number_format($stats['supplierDue'], 2),
+                'color' => '#4338ca',
+            ],
+            [
+                'title' => 'কাস্টমার খতিয়ান (Customer Ledger)',
+                'description' => 'A single customer’s sales, payments and running balance.',
+                'icon' => '👤',
+                'route' => 'reports.customer-ledger',
+                'badge' => 'Khata',
+                'metric_label' => 'Total outstanding',
+                'metric_value' => '৳'.number_format($stats['customerDue'], 2),
+                'color' => '#be185d',
+            ],
+            [
+                'title' => 'পণ্য লাভ (Product Profit)',
+                'description' => 'Per-product revenue and margin for the selected period.',
+                'icon' => '📊',
+                'route' => 'reports.daily-product-profit',
+                'badge' => 'Analytics',
+                'metric_label' => 'Margin by item',
+                'metric_value' => 'Cost vs sale',
+                'color' => '#0d9488',
+            ],
+            [
+                'title' => 'পারিবারিক লেজার (Family Ledger)',
+                'description' => 'Partner capital, drawings, household bills and home groceries at cost.',
+                'icon' => '👨‍👩‍👧',
+                'route' => 'reports.family',
+                'badge' => 'Family',
+                'metric_label' => 'Partner equity',
+                'metric_value' => 'Drawings & rations',
+                'color' => '#9333ea',
+            ],
+            [
+                'title' => 'কাউন্টার ক্লোজিং (Z-Report)',
+                'description' => 'Day-end cash drawer reconciliation with shortage / surplus audit.',
+                'icon' => '🛡️',
+                'route' => 'closings.index',
+                'badge' => 'Shift audit',
+                'metric_label' => 'Cash drawer',
+                'metric_value' => 'Locked audit',
+                'color' => '#0e7490',
+            ],
+        ];
     }
 
     // 1. Balance Report (দৈনিক ক্যাশ ও সার্বিক ব্যালেন্স রিপোর্ট)

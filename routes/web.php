@@ -234,6 +234,7 @@ Route::middleware(['auth'])->group(function () {
 // MODULE 9: REPORTS, AUDITS & Z-REPORTS
 // ==========================================
 Route::middleware(['auth'])->prefix('reports')->name('reports.')->group(function () {
+    Route::get('/', [ReportController::class, 'index'])->name('index');
     Route::get('balance', [ReportController::class, 'balanceReport'])->name('balance');
     Route::get('due-collection', [ReportController::class, 'dueCollectionReport'])->name('due-collection');
     Route::get('due-paid', [ReportController::class, 'duePaidReport'])->name('due-paid');

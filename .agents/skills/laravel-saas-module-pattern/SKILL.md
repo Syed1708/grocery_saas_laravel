@@ -320,6 +320,37 @@ Register them **before** the bare `/partners/{partner}` wildcard, or it swallows
 view must use the shared stylesheet or be a bare document, must expose `#printable-report`,
 and bare documents must not reference theme variables.
 
+## 11c. Reports hub
+
+`GET /reports` (`reports.index` → `ReportController@index`) is the landing page for every
+report, mirroring the blueprint's `reports/overview`. It adds two things a bare sidebar
+list cannot:
+
+1. **A live KPI strip** — today's sales total / invoice count / collected, total customer
+   due, and low-stock count. These reuse the report queries, not new ones, so they cannot
+   drift from the reports themselves.
+2. **A card grid** of every report with badge, one-line description and a live metric.
+
+Add a report in **three** places, or the hub will not show it:
+
+1. A route inside the `reports.` group in `routes/web.php`.
+2. An entry in `ReportController::reportCards()` (title / description / route / badge /
+   metric / colour / icon).
+3. A `config/tyro-dashboard.php` sidebar entry.
+
+Traps specific to this page:
+
+- **Branch scope is not uniform.** `Sale`, `Purchase` and `Expense` carry the global
+  `BranchScope`, so their aggregates follow the active branch automatically. `Customer`
+  and `Supplier` deliberately do **not** — a customer can owe the business from any
+  counter, so their `current_due` sum is the whole book. `Product`/`ProductStock` are
+  unscoped too: low stock must join `product_stocks` on the active branch explicitly
+  (see `lowStockCount()`), and it uses the same `0 < qty <= alert_quantity` rule as the
+  stock report so the two always agree.
+- **Route names on cards are unchecked by PHP.** A renamed report route silently 500s the
+  hub. `ReportsHubTest` asserts every card's `route()` resolves and returns 200.
+- Use `Str::plural()` for counts — a bare `{{ $n }} invoices` reads as "1 invoices".
+
 ## 12. Reference parity table
 
 `grocery-pos-saas` (Prisma) → this app (Eloquent):

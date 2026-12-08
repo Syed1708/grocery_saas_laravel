@@ -80,7 +80,18 @@ composer fresh     # migrate:fresh + seed
 | `manager@madina.test` | manager (branch) | `password123` |
 | `cashier@madina.test` | cashier (branch) | `password123` |
 
-> Development credentials. Change or remove them before any real deployment.
+These accounts share a published password, so they are **only seeded in
+`local`, `development` and `testing`**. Outside those environments
+`Module1Seeder` refuses to create them:
+
+- On a fresh non-demo install, set `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD`
+  and the seeder creates one real super-admin instead.
+- On a demo/preview server, set `SEED_DEMO_ACCOUNTS=true` to opt in to the
+  fixtures above.
+- With neither set, seeding aborts with instructions rather than shipping a
+  known-password super-admin.
+
+`SeedAccountGuardTest` pins this behaviour.
 
 Seeding creates 2 branches, 6 roles, 24 privileges, an active licence, and
 demo catalog/transaction data so the reports show something.

@@ -9,6 +9,7 @@ use HasinHayder\Tyro\Models\Privilege;
 use HasinHayder\Tyro\Models\Role;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
+use RuntimeException;
 
 class Module1Seeder extends Seeder
 {
@@ -148,75 +149,24 @@ class Module1Seeder extends Seeder
         );
 
         // ========================================================
-        // 5. TEST USERS FOR ALL 4 ROLES
+        // 5. USER ACCOUNTS
         // ========================================================
-
-        // User 1: Super Admin (Platform / Software Vendor Admin)
-        $vendor = User::firstOrCreate(
-            ['email' => 'vendor@grocery.test'],
-            [
-                'name' => 'Ventor Admin (ভেন্ডর অ্যাডমিন)',
-                'phone' => '01700000000',
-                'password' => Hash::make('password123'),
-                'branch_id' => null, // Oversees all
-            ]
-        );
-        if (! $vendor->hasRole('vendor')) {
-            $vendor->assignRole($roleModels['vendor']);
-        }
-        $superAdmin = User::firstOrCreate(
-            ['email' => 'superadmin@grocery.test'],
-            [
-                'name' => 'Super Admin',
-                'phone' => '01700000000',
-                'password' => Hash::make('password123'),
-                'branch_id' => null, // Oversees all
-            ]
-        );
-        if (! $superAdmin->hasRole('super-admin')) {
-            $superAdmin->assignRole($roleModels['super-admin']);
-        }
-
-        // User 2: Admin (Store Owner / Business Admin)
-        $admin = User::firstOrCreate(
-            ['email' => 'admin@madina.test'],
-            [
-                'name' => 'মোঃ রফিকুল ইসলাম (মালিক)',
-                'phone' => '01711111111',
-                'password' => Hash::make('password123'),
-                'branch_id' => null, // Business Owner oversees all branches
-            ]
-        );
-        if (! $admin->hasRole('admin')) {
-            $admin->assignRole($roleModels['admin']);
-        }
-
-        // User 3: Branch Manager (Assigned to Main Branch)
-        $manager = User::firstOrCreate(
-            ['email' => 'manager@madina.test'],
-            [
-                'name' => 'তারেক মাহমুদ (ম্যানেজার)',
-                'phone' => '01733333333',
-                'password' => Hash::make('password123'),
-                'branch_id' => $mainBranch->id,
-            ]
-        );
-        if (! $manager->hasRole('manager')) {
-            $manager->assignRole($roleModels['manager']);
-        }
-
-        // User 4: Cashier (Assigned strictly to Main Branch)
-        $cashier = User::firstOrCreate(
-            ['email' => 'cashier@madina.test'],
-            [
-                'name' => 'সুমন আহমেদ (ক্যাশিয়ার)',
-                'phone' => '01811111111',
-                'password' => Hash::make('password123'),
-                'branch_id' => $mainBranch->id, // Counter 1
-            ]
-        );
-        if (! $cashier->hasRole('cashier')) {
-            $cashier->assignRole($roleModels['cashier']);
+        //
+        // The five demo accounts below all share the password "password123".
+        // They are documented in the README as local-development logins, but
+        // nothing stopped `composer setup` (which runs `db:seed --force`) from
+        // creating them on a live server — handing out a super-admin login
+        // whose password is published.
+        //
+        // So: seed them only where that is the point, and require explicit
+        // credentials everywhere else.
+        if ($this->shouldSeedDemoAccounts()) {
+            $this->seedDemoAccounts($roleModels, $mainBranch);
+        } elseif (User::query()->exists()) {
+            // A production re-seed should never touch existing logins.
+            $this->command?->warn('Module1Seeder: demo accounts skipped (APP_ENV='.app()->environment().') and users already exist.');
+        } else {
+            $this->seedInitialAdmin($roleModels);
         }
 
         // ========================================================
@@ -237,5 +187,126 @@ class Module1Seeder extends Seeder
                 'status' => 'active',
             ]
         );
+    }
+
+    /**
+     * Demo accounts share one published password, so they belong only where
+     * that is intentional: local dev, the test suite, and any environment
+     * explicitly opting in via SEED_DEMO_ACCOUNTS=true (e.g. a demo server).
+     */
+    private function shouldSeedDemoAccounts(): bool
+    {
+        if (app()->environment(['local', 'development', 'testing'])) {
+            return true;
+        }
+
+        return filter_var(config('seeding.demo_accounts'), FILTER_VALIDATE_BOOL);
+    }
+
+    /**
+     * @param  array<string, Role>  $roleModels
+     */
+    private function seedDemoAccounts(array $roleModels, Branch $mainBranch): void
+    {
+        // Platform / software vendor admin
+        $vendor = User::firstOrCreate(
+            ['email' => 'vendor@grocery.test'],
+            [
+                'name' => 'Ventor Admin (ভেন্ডর অ্যাডমিন)',
+                'phone' => '01700000000',
+                'password' => Hash::make('password123'),
+                'branch_id' => null,
+            ]
+        );
+        if (! $vendor->hasRole('vendor')) {
+            $vendor->assignRole($roleModels['vendor']);
+        }
+
+        $superAdmin = User::firstOrCreate(
+            ['email' => 'superadmin@grocery.test'],
+            [
+                'name' => 'Super Admin',
+                'phone' => '01700000000',
+                'password' => Hash::make('password123'),
+                'branch_id' => null,
+            ]
+        );
+        if (! $superAdmin->hasRole('super-admin')) {
+            $superAdmin->assignRole($roleModels['super-admin']);
+        }
+
+        // Store owner / business admin
+        $admin = User::firstOrCreate(
+            ['email' => 'admin@madina.test'],
+            [
+                'name' => 'মোঃ রফিকুল ইসলাম (মালিক)',
+                'phone' => '01711111111',
+                'password' => Hash::make('password123'),
+                'branch_id' => null,
+            ]
+        );
+        if (! $admin->hasRole('admin')) {
+            $admin->assignRole($roleModels['admin']);
+        }
+
+        // Branch manager
+        $manager = User::firstOrCreate(
+            ['email' => 'manager@madina.test'],
+            [
+                'name' => 'তারেক মাহমুদ (ম্যানেজার)',
+                'phone' => '01733333333',
+                'password' => Hash::make('password123'),
+                'branch_id' => $mainBranch->id,
+            ]
+        );
+        if (! $manager->hasRole('manager')) {
+            $manager->assignRole($roleModels['manager']);
+        }
+
+        // POS cashier
+        $cashier = User::firstOrCreate(
+            ['email' => 'cashier@madina.test'],
+            [
+                'name' => 'সুমন আহমেদ (ক্যাশিয়ার)',
+                'phone' => '01811111111',
+                'password' => Hash::make('password123'),
+                'branch_id' => $mainBranch->id,
+            ]
+        );
+        if (! $cashier->hasRole('cashier')) {
+            $cashier->assignRole($roleModels['cashier']);
+        }
+    }
+
+    /**
+     * Outside local/testing, refuse to invent a password. The operator must
+     * supply one, so a deployed install never ships with a published login.
+     *
+     * @param  array<string, Role>  $roleModels
+     */
+    private function seedInitialAdmin(array $roleModels): void
+    {
+        $email = config('seeding.admin.email');
+        $password = config('seeding.admin.password');
+
+        if (blank($email) || blank($password)) {
+            throw new RuntimeException(
+                'Refusing to create demo accounts (password: password123) in "'.app()->environment().'". '
+                .'Set SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD to create the first admin, '
+                .'or set SEED_DEMO_ACCOUNTS=true if this really is a demo environment.'
+            );
+        }
+
+        $admin = User::firstOrCreate(
+            ['email' => $email],
+            [
+                'name' => config('seeding.admin.name'),
+                'phone' => config('seeding.admin.phone'),
+                'password' => Hash::make($password),
+                'branch_id' => null,
+            ]
+        );
+
+        $admin->assignRole($roleModels['super-admin']);
     }
 }
